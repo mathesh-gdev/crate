@@ -26,6 +26,19 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: crate-win-x64
+          cache-on-failure: true
+
+      - name: Select build profile
+        id: profile
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'push' -and '${{ github.ref }}' -eq 'refs/heads/main') {
+            "cargo_args=--release" | Out-File -Append $env:GITHUB_OUTPUT
+            "out_dir=target/release" | Out-File -Append $env:GITHUB_OUTPUT
+          } else {
+            "cargo_args=--profile fast" | Out-File -Append $env:GITHUB_OUTPUT
+            "out_dir=target/fast" | Out-File -Append $env:GITHUB_OUTPUT
+          }
 
       - name: Check workspace
         run: cargo check --workspace
@@ -33,18 +46,19 @@ jobs:
       - name: Run workspace library tests
         run: cargo test --workspace --lib --no-fail-fast
 
-      - name: Build Crate executable (fast profile)
-        run: cargo build --profile fast -p rf-app
+      - name: Build Crate executable
+        run: cargo build ${{ steps.profile.outputs.cargo_args }} -p rf-app
 
       - name: Stage dist/ artifacts
         shell: pwsh
         run: |
+          $out = '${{ steps.profile.outputs.out_dir }}'
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/fast/crate.exe dist/
-          if (Test-Path target/fast/directlook.exe) {
-            Copy-Item target/fast/directlook.exe dist/
+          Copy-Item "$out/crate.exe" dist/
+          if (Test-Path "$out/directlook.exe") {
+            Copy-Item "$out/directlook.exe" dist/
           }
-          Get-ChildItem target/fast/*.dll -ErrorAction SilentlyContinue | ForEach-Object {
+          Get-ChildItem "$out/*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
             Copy-Item $_.FullName dist/
           }
           Copy-Item LICENSE dist/
