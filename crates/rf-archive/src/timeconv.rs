@@ -13,6 +13,29 @@ pub fn unix_ms(t: SystemTime) -> i64 {
 #[cfg(windows)]
 pub use win::*;
 
+#[cfg(not(windows))]
+pub fn dos_local_to_systemtime(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8) -> Option<SystemTime> {
+    use chrono::{Local, NaiveDate, TimeZone};
+    let naive = NaiveDate::from_ymd_opt(i32::from(y), u32::from(mo), u32::from(d))?
+        .and_hms_opt(u32::from(h), u32::from(mi), u32::from(s))?;
+    let dt = Local.from_local_datetime(&naive).earliest()?;
+    Some(dt.into())
+}
+
+#[cfg(not(windows))]
+pub fn systemtime_to_local_fields(t: SystemTime) -> Option<(u16, u8, u8, u8, u8, u8)> {
+    use chrono::{DateTime, Datelike, Local, Timelike};
+    let dt: DateTime<Local> = t.into();
+    Some((
+        u16::try_from(dt.year()).ok()?,
+        dt.month() as u8,
+        dt.day() as u8,
+        dt.hour() as u8,
+        dt.minute() as u8,
+        dt.second() as u8,
+    ))
+}
+
 #[cfg(windows)]
 mod win {
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

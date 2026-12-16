@@ -1514,6 +1514,14 @@ fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
+#[cfg(not(windows))]
+fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+    if fs::symlink_metadata(to).is_ok() {
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, "destination already exists"));
+    }
+    fs::rename(from, to)
+}
+
 fn extract_zip(
     archive: &Path,
     dest: &Path,
@@ -1784,6 +1792,11 @@ struct Item {
 #[cfg(windows)]
 fn is_reparse(m: &fs::Metadata) -> bool {
     m.file_attributes() & REPARSE_POINT != 0
+}
+
+#[cfg(not(windows))]
+fn is_reparse(m: &fs::Metadata) -> bool {
+    m.file_type().is_symlink()
 }
 
 fn collect(sources: &[PathBuf], skip: &[PathBuf]) -> Result<Vec<Item>> {

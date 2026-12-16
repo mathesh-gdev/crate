@@ -1,0 +1,31 @@
+[package]
+name = "rf-android-bridge"
+description = "UniFFI Rust-to-Kotlin bridge exposing Crate's archive, LAN transfer, download accelerator, and directory scanner engines for Android."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "rf_android_bridge"
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+default = []
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+log.workspace = true
+sha2.workspace = true
+blake3 = "1"
+rf-archive.workspace = true
+rf-download.workspace = true
+rf-nearby.workspace = true
+uniffi = "0.28"

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Crate Android Gradle Wrapper Bootstrapper (regenerated cleanly in CI with gradle wrapper)
+exec gradle "$@"

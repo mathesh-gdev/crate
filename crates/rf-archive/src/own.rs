@@ -167,6 +167,13 @@ impl IoPriority {
     }
 }
 
+#[cfg(not(windows))]
+impl IoPriority {
+    fn raise() -> Self {
+        IoPriority(0, 0)
+    }
+}
+
 #[cfg(windows)]
 impl Drop for IoPriority {
     fn drop(&mut self) {
@@ -309,12 +316,18 @@ impl Drop for DiskSink<'_> {
 }
 
 /// Free bytes on the drive holding `dir` that this user may write (`None` where unknown: the check is then skipped).
+#[cfg(windows)]
 fn free_bytes(dir: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
     let w: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut free = 0u64;
     unsafe { windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(windows::core::PCWSTR(w.as_ptr()), Some(&mut free), None, None) }.ok()?;
     Some(free)
+}
+
+#[cfg(not(windows))]
+fn free_bytes(_dir: &Path) -> Option<u64> {
+    None
 }
 
 /// `Err` with what is needed and what there is when the unpacked size is known to be more than the free space.

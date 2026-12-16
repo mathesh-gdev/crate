@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.Crate" parent="android:Theme.Material.NoActionBar" />
+</resources>

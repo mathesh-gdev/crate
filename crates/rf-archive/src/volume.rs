@@ -393,6 +393,11 @@ fn file_id(f: &File) -> io::Result<(u64, u64)> {
     Ok((u64::from(info.dwVolumeSerialNumber), u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow)))
 }
 
+#[cfg(not(windows))]
+fn file_id(_f: &File) -> io::Result<(u64, u64)> {
+    Ok((0, 0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

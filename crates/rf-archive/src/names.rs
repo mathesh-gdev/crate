@@ -35,6 +35,34 @@ fn decode_codepage(raw: &[u8], cp: u32) -> Option<String> {
     (n > 0).then(|| String::from_utf16_lossy(&out[..n as usize]))
 }
 
+#[cfg(not(windows))]
+pub fn legacy_oem_codepage() -> u32 {
+    437
+}
+
+#[cfg(not(windows))]
+fn decode_codepage(raw: &[u8], _cp: u32) -> Option<String> {
+    const CP437_HIGH: [char; 128] = [
+        'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å',
+        'É', 'æ', 'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ',
+        'á', 'í', 'ó', 'ú', 'ñ', 'Ñ', 'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»',
+        '░', '▒', '▓', '│', '┤', '╡', '╢', '╖', '╕', '╣', '║', '╗', '╝', '╜', '╛', '┐',
+        '└', '┴', '┬', '├', '─', '┼', '╞', '╟', '╚', '╔', '╩', '╦', '╠', '═', '╬', '╧',
+        '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘', '┌', '█', '▄', '▌', '▐', '▀',
+        'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ', '∞', 'φ', 'ε', '∩',
+        '≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²', '■', '\u{00A0}',
+    ];
+    let mut out = String::with_capacity(raw.len());
+    for &b in raw {
+        if b < 0x80 {
+            out.push(b as char);
+        } else {
+            out.push(CP437_HIGH[(b - 0x80) as usize]);
+        }
+    }
+    Some(out)
+}
+
 /// Best name for an entry: valid UTF-8 bytes are UTF-8 (flagged or not); anything else is the
 /// legacy OEM code page; `fallback` (the zip crate's own decoding) if that fails too.
 pub fn entry_name<'a>(raw: &[u8], fallback: Cow<'a, str>) -> Cow<'a, str> {

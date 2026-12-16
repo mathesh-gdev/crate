@@ -94,8 +94,14 @@ fn candidates() -> Vec<PathBuf> {
 
 /// Path of WinRAR's `Rar.exe`, or `None` when WinRAR is not installed (RAR creation is then
 /// unavailable).
+#[cfg(windows)]
 pub fn rar_exe() -> Option<PathBuf> {
     candidates().into_iter().find(|p| p.is_file())
+}
+
+#[cfg(not(windows))]
+pub fn rar_exe() -> Option<PathBuf> {
+    None
 }
 
 /// `Rar.exe` compression method for a 0-9 UI level: 0 -> `-m0` (store) ... 9 -> `-m5`.
