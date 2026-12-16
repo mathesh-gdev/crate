@@ -1,0 +1,58 @@
+name: Crate Windows CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & Test (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: crate-win-x64
+
+      - name: Check workspace
+        run: cargo check --workspace
+
+      - name: Run workspace library tests
+        run: cargo test --workspace --lib --no-fail-fast
+
+      - name: Build Crate executable (fast profile)
+        run: cargo build --profile fast -p rf-app
+
+      - name: Stage dist/ artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/fast/crate.exe dist/
+          if (Test-Path target/fast/directlook.exe) {
+            Copy-Item target/fast/directlook.exe dist/
+          }
+          Get-ChildItem target/fast/*.dll -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName dist/
+          }
+          Copy-Item LICENSE dist/
+
+      - name: Upload Crate-Windows-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crate-Windows-x64
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

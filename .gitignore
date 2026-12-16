@@ -1,0 +1,10 @@
+/target
+/dist
+*.exe
+*.msi
+*.msix
+*.pdb
+/.claude/
+.superpowers/
+/notes/
+/.agent-screenshots/
