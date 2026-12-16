@@ -29,6 +29,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Archive
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Folder
@@ -695,7 +695,7 @@ private fun PanePanel(
                         Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy to $otherPaneLabel", modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = { viewModel.copyOrMoveToOtherPane(paneIndex, move = true) }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.DriveFileMove, contentDescription = "Move to $otherPaneLabel", modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = "Move to $otherPaneLabel", modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onCompress, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Outlined.Archive, contentDescription = "Compress", modifier = Modifier.size(18.dp))

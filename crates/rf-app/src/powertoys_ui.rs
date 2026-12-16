@@ -436,6 +436,7 @@ impl Render for PowerToysModal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
         let mono = theme::mono_font(cx);
+        let heading = theme::heading_font(cx);
 
         let body: AnyElement = match &self.kind {
             ModalKind::Locksmith(st) => {
@@ -457,7 +458,7 @@ impl Render for PowerToysModal {
                                     .gap_2()
                                     .items_center()
                                     .child(Icon::new(L::Lock).size(px(18.)).text_color(p.accent))
-                                    .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("File Locksmith")),
+                                    .child(div().text_lg().font_family(heading).font_weight(FontWeight::SEMIBOLD).child("File Locksmith")),
                             )
                             .child(div().text_xs().text_color(p.text_secondary).child(target_label)),
                     )
@@ -547,7 +548,7 @@ impl Render for PowerToysModal {
                                     .gap_2()
                                     .items_center()
                                     .child(Icon::new(L::Image).size(px(18.)).text_color(p.accent))
-                                    .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Image Resizer & Batch Converter")),
+                                    .child(div().text_lg().font_family(heading).font_weight(FontWeight::SEMIBOLD).child("Image Resizer & Batch Converter")),
                             )
                             .child(div().text_xs().text_color(p.text_secondary).child(format!("{} image(s)", st.paths.len()))),
                     )
@@ -647,7 +648,7 @@ impl Render for PowerToysModal {
                                     .gap_2()
                                     .items_center()
                                     .child(Icon::new(L::HardDrive).size(px(18.)).text_color(p.accent))
-                                    .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Build Cache Scanner")),
+                                    .child(div().text_lg().font_family(heading).font_weight(FontWeight::SEMIBOLD).child("Build Cache Scanner")),
                             )
                             .child(div().text_xs().font_family(mono.clone()).text_color(p.text_secondary).truncate().child(st.root.display().to_string())),
                     )
@@ -721,7 +722,7 @@ impl Render for PowerToysModal {
                             .gap_2()
                             .items_center()
                             .child(Icon::new(L::Layers).size(px(18.)).text_color(p.accent))
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Saved Workspaces")),
+                            .child(div().text_lg().font_family(heading).font_weight(FontWeight::SEMIBOLD).child("Saved Workspaces")),
                     )
                     .child(
                         h_flex()

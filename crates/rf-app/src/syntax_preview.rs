@@ -26,8 +26,21 @@ pub fn highlighted_styled_text(ext: &str, text: &str, dark: bool) -> Option<Styl
     }
     let ss = SS.get_or_init(SyntaxSet::load_defaults_newlines);
     let ts = TS.get_or_init(ThemeSet::load_defaults);
+    let lower_ext = ext.to_ascii_lowercase();
     let syntax = ss
         .find_syntax_by_extension(ext)
+        .or_else(|| {
+            let fallback = match lower_ext.as_str() {
+                "kt" | "kts" => Some("scala"),
+                "ts" | "tsx" | "jsx" | "mjs" | "cjs" => Some("js"),
+                "toml" | "ps1" => Some("yaml"),
+                _ => None,
+            }?;
+            ss.find_syntax_by_extension(fallback).or_else(|| match lower_ext.as_str() {
+                "kt" | "kts" => ss.find_syntax_by_extension("java"),
+                _ => None,
+            })
+        })
         .or_else(|| ss.find_syntax_by_first_line(text.lines().next().unwrap_or("")))?;
     if syntax.name == "Plain Text" {
         return None;

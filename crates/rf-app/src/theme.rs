@@ -365,6 +365,7 @@ pub fn black_popups() -> bool {
 }
 
 /// What an opaque popup paints behind its content: the colour Windows 11 uses for a flyout without transparency.
+#[allow(dead_code)]
 pub fn cleartype_popup_fill(p: &Palette) -> Option<Hsla> {
     if black_popups() {
         return Some(p.window_bg);

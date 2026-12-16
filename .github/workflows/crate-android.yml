@@ -80,6 +80,7 @@ jobs:
             export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           fi
           cargo run -p rf-android-bridge --features bindgen --bin uniffi-bindgen -- generate \
+            --no-format \
             --library android/app/src/main/jniLibs/arm64-v8a/librf_android_bridge.so \
             --language kotlin \
             --out-dir android/app/src/main/java

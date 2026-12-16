@@ -571,7 +571,8 @@ mod regex_filter_tests {
         assert_eq!(kept("*.md;*.txt"), [false, true, true, true]);
         assert_eq!(kept("a;b"), [false, false, false, true]);
         assert_eq!(kept("re:^n;*.pdf"), [true, true, false, false]);
-        assert_eq!(kept("/^n.*\\.(pdf|md)$/"), [true, true, false, false]);
+        assert_eq!(kept("/^n.*\\.md$/"), [false, true, false, false]);
+        assert_eq!(kept("/^(n|r).*\\.(pdf|md)$/"), [true, true, false, false]);
         assert_eq!(kept("*.pdf"), [true, false, false, false]);
         assert_eq!(kept("ext:txt"), [false, false, true, true]);
         assert_eq!(kept("*"), [true, true, true, true]);
