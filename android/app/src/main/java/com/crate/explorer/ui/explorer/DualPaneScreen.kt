@@ -1,11 +1,13 @@
 package com.crate.explorer.ui.explorer
 
+import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Unarchive
@@ -107,6 +110,10 @@ fun DualPaneScreen(
     var renameTarget by remember { mutableStateOf<Pair<Int, FileEntry>?>(null) }
     var passwordInput by remember { mutableStateOf("") }
 
+    BackHandler(enabled = viewModel.canNavigateUp(uiState.activePaneIndex)) {
+        viewModel.navigateUp(uiState.activePaneIndex)
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         if (!uiState.hasAllFilesPermission) {
             Surface(
@@ -124,13 +131,13 @@ fun DualPaneScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Grant All Files Access",
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "Grant All Files Access" else "Grant Storage Access",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "Required on Android 11+ to manage local folders and archives.",
+                            "Required to browse internal storage, APK bundles, and archives.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -145,7 +152,7 @@ fun DualPaneScreen(
 
         // Storage & Android/data SAF quick strip
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -183,6 +190,15 @@ fun DualPaneScreen(
                     label = { Text("+ Android/obb (SAF)") }
                 )
             }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && uiState.volumes.none { it.isSafProtected }) {
+            Text(
+                "Android 13+ note: system picker restricts the Android/data root folder — pick the specific app subfolder inside it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+            )
         }
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -301,10 +317,13 @@ fun DualPaneScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    viewModel.createFolder(paneIdx, folderName)
-                    showNewFolderDialogForPane = null
-                }) { Text("Create") }
+                Button(
+                    enabled = folderName.isNotBlank(),
+                    onClick = {
+                        viewModel.createFolder(paneIdx, folderName)
+                        showNewFolderDialogForPane = null
+                    }
+                ) { Text("Create") }
             },
             dismissButton = {
                 TextButton(onClick = { showNewFolderDialogForPane = null }) { Text("Cancel") }
@@ -326,10 +345,13 @@ fun DualPaneScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    viewModel.renameEntry(paneIdx, entry, newName)
-                    renameTarget = null
-                }) { Text("Save") }
+                Button(
+                    enabled = newName.isNotBlank(),
+                    onClick = {
+                        viewModel.renameEntry(paneIdx, entry, newName)
+                        renameTarget = null
+                    }
+                ) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
@@ -376,10 +398,13 @@ fun DualPaneScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    viewModel.compressSelection(paneIdx, archiveName, format, pass)
-                    showCompressDialogForPane = null
-                }) { Text("Compress") }
+                Button(
+                    enabled = archiveName.isNotBlank(),
+                    onClick = {
+                        viewModel.compressSelection(paneIdx, archiveName, format, pass)
+                        showCompressDialogForPane = null
+                    }
+                ) { Text("Compress") }
             },
             dismissButton = {
                 TextButton(onClick = { showCompressDialogForPane = null }) { Text("Cancel") }
@@ -403,11 +428,14 @@ fun DualPaneScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    val pwd = passwordInput
-                    passwordInput = ""
-                    viewModel.submitArchivePassword(pwd)
-                }) { Text("Unlock") }
+                Button(
+                    enabled = passwordInput.isNotEmpty(),
+                    onClick = {
+                        val pwd = passwordInput
+                        passwordInput = ""
+                        viewModel.submitArchivePassword(pwd)
+                    }
+                ) { Text("Unlock") }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -465,6 +493,15 @@ private fun PanePanel(
 ) {
     val tab = paneState.activeTab
     var overflowExpanded by remember { mutableStateOf(false) }
+    var filterBarOpen by remember(tab.id) { mutableStateOf(false) }
+
+    val displayedEntries = remember(tab.entries, tab.filterQuery) {
+        if (tab.filterQuery.isBlank()) tab.entries
+        else {
+            val q = tab.filterQuery.trim()
+            tab.entries.filter { it.name.contains(q, ignoreCase = true) }
+        }
+    }
 
     Surface(
         modifier = modifier.clickable(onClick = onActivate),
@@ -510,9 +547,9 @@ private fun PanePanel(
                             if (paneState.tabs.size > 1) {
                                 IconButton(
                                     onClick = { viewModel.closeTab(paneIndex, idx) },
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(24.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Close tab", modifier = Modifier.size(13.dp))
+                                    Icon(Icons.Outlined.Close, contentDescription = "Close tab", modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -557,6 +594,15 @@ private fun PanePanel(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+                IconButton(
+                    onClick = {
+                        filterBarOpen = !filterBarOpen
+                        if (!filterBarOpen) viewModel.setPaneFilter(paneIndex, "")
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(Icons.Outlined.Search, contentDescription = "Filter", modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = { viewModel.refreshPane(paneIndex) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp))
@@ -608,6 +654,25 @@ private fun PanePanel(
                         )
                     }
                 }
+            }
+
+            if (filterBarOpen) {
+                OutlinedTextField(
+                    value = tab.filterQuery,
+                    onValueChange = { viewModel.setPaneFilter(paneIndex, it) },
+                    placeholder = { Text("Filter files in folder…") },
+                    singleLine = true,
+                    trailingIcon = {
+                        if (tab.filterQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.setPaneFilter(paneIndex, "") }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Clear filter")
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
 
             // Active selection / Pane-to-Pane Action Bar
@@ -663,14 +728,17 @@ private fun PanePanel(
                         }
                     }
                 }
-                tab.entries.isEmpty() -> {
+                displayedEntries.isEmpty() -> {
                     Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text("Folder is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (tab.filterQuery.isNotBlank()) "No items match \"${tab.filterQuery}\"" else "Folder is empty",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 else -> {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(tab.entries, key = { it.id }) { entry ->
+                        items(displayedEntries, key = { it.id }) { entry ->
                             val isSelected = entry.id in tab.selectedIds
                             var rowMenu by remember { mutableStateOf(false) }
 
@@ -749,11 +817,47 @@ private fun PanePanel(
                                         )
                                         if (entry.isArchive && tab.location is PaneLocation.LocalDir) {
                                             DropdownMenuItem(
+                                                text = { Text("Extract Here") },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchive(paneIndex, entry, toOppositePane = false)
+                                                }
+                                            )
+                                            DropdownMenuItem(
                                                 text = { Text("Extract to $otherPaneLabel") },
                                                 leadingIcon = { Icon(Icons.Outlined.Unarchive, null) },
                                                 onClick = {
                                                     rowMenu = false
-                                                    viewModel.extractArchiveToOppositePane(paneIndex, entry)
+                                                    viewModel.extractArchive(paneIndex, entry, toOppositePane = true)
+                                                }
+                                            )
+                                        }
+                                        if (!entry.isDir && tab.location is PaneLocation.ArchiveVirtualDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Extract File Here") },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = false)
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Extract File to $otherPaneLabel") },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = true)
+                                                }
+                                            )
+                                        }
+                                        if (!entry.isDir && !entry.isArchive && !entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Open With…") },
+                                                leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.openLocalFile(entry)
                                                 }
                                             )
                                         }

@@ -3,6 +3,7 @@
 //! CP437 fallback turns "Şirket" into "×irket". Decode like Explorer does instead.
 
 use std::borrow::Cow;
+#[cfg(windows)]
 use std::sync::OnceLock;
 
 #[cfg(windows)]

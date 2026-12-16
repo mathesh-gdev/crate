@@ -10,6 +10,7 @@ import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.share.DiskShare
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.JSch
+import com.jcraft.jsch.UserInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -44,74 +45,47 @@ class SmbClient {
 
     suspend fun list(profile: SmbProfile, dirPath: String): List<RemoteEntry> =
         withContext(Dispatchers.IO) {
-            SMBClient().use { client ->
-                client.connect(profile.host.trim()).use { conn ->
-                    val auth = if (profile.username.isBlank()) {
-                        AuthenticationContext.anonymous()
-                    } else {
-                        AuthenticationContext(
-                            profile.username.trim(),
-                            profile.password.toCharArray(),
-                            profile.domain.ifBlank { null }
+            withDiskShare(profile) { share ->
+                val cleanDisplay = dirPath.trim().trim('/', '\\').replace('\\', '/')
+                val smbDir = cleanDisplay.replace('/', '\\')
+                val entries = share.list(smbDir)
+                entries.asSequence()
+                    .filter { it.fileName != "." && it.fileName != ".." }
+                    .map { info ->
+                        val isDir = EnumWithValue.EnumUtils.isSet(
+                            info.fileAttributes,
+                            FileAttributes.FILE_ATTRIBUTE_DIRECTORY
+                        )
+                        val full = if (cleanDisplay.isEmpty()) info.fileName else "$cleanDisplay/${info.fileName}"
+                        RemoteEntry(
+                            name = info.fileName,
+                            path = full,
+                            isDir = isDir,
+                            sizeBytes = if (isDir) 0L else info.endOfFile,
+                            modifiedMs = info.lastWriteTime.toEpochMillis(),
                         )
                     }
-                    conn.authenticate(auth).use { session ->
-                        val share = session.connectShare(profile.share.trim()) as DiskShare
-                        val clean = dirPath.trim().trim('/')
-                        val entries = share.list(clean)
-                        entries.asSequence()
-                            .filter { it.fileName != "." && it.fileName != ".." }
-                            .map { info ->
-                                val isDir = EnumWithValue.EnumUtils.isSet(
-                                    info.fileAttributes,
-                                    FileAttributes.FILE_ATTRIBUTE_DIRECTORY
-                                )
-                                val full = if (clean.isEmpty()) info.fileName else "$clean/${info.fileName}"
-                                RemoteEntry(
-                                    name = info.fileName,
-                                    path = full,
-                                    isDir = isDir,
-                                    sizeBytes = if (isDir) 0L else info.endOfFile,
-                                    modifiedMs = info.lastWriteTime.toEpochMillis(),
-                                )
-                            }
-                            .sortedWith(compareBy<RemoteEntry>({ !it.isDir }, { it.name.lowercase(Locale.ROOT) }))
-                            .toList()
-                    }
-                }
+                    .sortedWith(compareBy<RemoteEntry>({ !it.isDir }, { it.name.lowercase(Locale.ROOT) }))
+                    .toList()
             }
         }
 
     suspend fun download(profile: SmbProfile, remotePath: String, destFile: File) =
         withContext(Dispatchers.IO) {
-            SMBClient().use { client ->
-                client.connect(profile.host.trim()).use { conn ->
-                    val auth = if (profile.username.isBlank()) {
-                        AuthenticationContext.anonymous()
-                    } else {
-                        AuthenticationContext(
-                            profile.username.trim(),
-                            profile.password.toCharArray(),
-                            profile.domain.ifBlank { null }
-                        )
-                    }
-                    conn.authenticate(auth).use { session ->
-                        val share = session.connectShare(profile.share.trim()) as DiskShare
-                        val smbFile = share.openFile(
-                            remotePath.replace('/', '\\').trimStart('\\'),
-                            EnumSet.of(AccessMask.GENERIC_READ),
-                            null,
-                            SMB2ShareAccess.ALL,
-                            SMB2CreateDisposition.FILE_OPEN,
-                            null
-                        )
-                        smbFile.use { rf ->
-                            destFile.parentFile?.mkdirs()
-                            rf.inputStream.use { input ->
-                                destFile.outputStream().use { output ->
-                                    input.copyTo(output, bufferSize = 256 * 1024)
-                                }
-                            }
+            withDiskShare(profile) { share ->
+                val smbFile = share.openFile(
+                    remotePath.replace('/', '\\').trimStart('\\'),
+                    EnumSet.of(AccessMask.GENERIC_READ),
+                    null,
+                    SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OPEN,
+                    null
+                )
+                smbFile.use { rf ->
+                    destFile.parentFile?.mkdirs()
+                    rf.inputStream.use { input ->
+                        destFile.outputStream().use { output ->
+                            input.copyTo(output, bufferSize = 256 * 1024)
                         }
                     }
                 }
@@ -120,40 +94,47 @@ class SmbClient {
 
     suspend fun upload(profile: SmbProfile, localFile: File, remoteDir: String) =
         withContext(Dispatchers.IO) {
-            SMBClient().use { client ->
-                client.connect(profile.host.trim()).use { conn ->
-                    val auth = if (profile.username.isBlank()) {
-                        AuthenticationContext.anonymous()
-                    } else {
-                        AuthenticationContext(
-                            profile.username.trim(),
-                            profile.password.toCharArray(),
-                            profile.domain.ifBlank { null }
-                        )
-                    }
-                    conn.authenticate(auth).use { session ->
-                        val share = session.connectShare(profile.share.trim()) as DiskShare
-                        val cleanDir = remoteDir.trim().trim('/')
-                        val remotePath = if (cleanDir.isEmpty()) localFile.name else "$cleanDir\\${localFile.name}"
-                        val smbFile = share.openFile(
-                            remotePath.replace('/', '\\'),
-                            EnumSet.of(AccessMask.GENERIC_WRITE),
-                            EnumSet.of(FileAttributes.FILE_ATTRIBUTE_NORMAL),
-                            SMB2ShareAccess.ALL,
-                            SMB2CreateDisposition.FILE_OVERWRITE_IF,
-                            null
-                        )
-                        smbFile.use { rf ->
-                            localFile.inputStream().use { input ->
-                                rf.outputStream.use { output ->
-                                    input.copyTo(output, bufferSize = 256 * 1024)
-                                }
-                            }
+            withDiskShare(profile) { share ->
+                val cleanDir = remoteDir.trim().trim('/', '\\').replace('/', '\\')
+                val remotePath = if (cleanDir.isEmpty()) localFile.name else "$cleanDir\\${localFile.name}"
+                val smbFile = share.openFile(
+                    remotePath,
+                    EnumSet.of(AccessMask.GENERIC_WRITE),
+                    EnumSet.of(FileAttributes.FILE_ATTRIBUTE_NORMAL),
+                    SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OVERWRITE_IF,
+                    null
+                )
+                smbFile.use { rf ->
+                    localFile.inputStream().use { input ->
+                        rf.outputStream.use { output ->
+                            input.copyTo(output, bufferSize = 256 * 1024)
                         }
                     }
                 }
             }
         }
+
+    private fun <T> withDiskShare(profile: SmbProfile, block: (DiskShare) -> T): T {
+        SMBClient().use { client ->
+            client.connect(profile.host.trim()).use { conn ->
+                val auth = if (profile.username.isBlank()) {
+                    AuthenticationContext.anonymous()
+                } else {
+                    AuthenticationContext(
+                        profile.username.trim(),
+                        profile.password.toCharArray(),
+                        profile.domain.ifBlank { null }
+                    )
+                }
+                conn.authenticate(auth).use { session ->
+                    val share = session.connectShare(profile.share.trim()) as? DiskShare
+                        ?: error("${profile.share} is not a browsable disk share")
+                    return share.use(block)
+                }
+            }
+        }
+    }
 }
 
 class SftpClient {
@@ -204,6 +185,15 @@ class SftpClient {
         val session = jsch.getSession(profile.username.trim(), profile.host.trim(), profile.port)
         session.setPassword(profile.password)
         session.setConfig("StrictHostKeyChecking", "no")
+        session.setConfig("PreferredAuthentications", "password,keyboard-interactive,publickey")
+        session.userInfo = object : UserInfo {
+            override fun getPassphrase(): String? = null
+            override fun getPassword(): String = profile.password
+            override fun promptPassword(message: String?): Boolean = true
+            override fun promptPassphrase(message: String?): Boolean = false
+            override fun promptYesNo(message: String?): Boolean = true
+            override fun showMessage(message: String?) = Unit
+        }
         session.timeout = 15_000
         session.connect(15_000)
         val channel = session.openChannel("sftp") as ChannelSftp

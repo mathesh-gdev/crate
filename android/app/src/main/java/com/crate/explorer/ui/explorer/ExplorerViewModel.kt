@@ -1,9 +1,12 @@
 package com.crate.explorer.ui.explorer
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.crate.explorer.bridge.CrateRustBridge
@@ -48,6 +51,7 @@ data class PaneTab(
     val error: String? = null,
     val selectedIds: Set<String> = emptySet(),
     val dirStats: String? = null,
+    val filterQuery: String = "",
 )
 
 data class PaneState(
@@ -77,6 +81,7 @@ data class DownloadTaskState(
     val url: String,
     val destDir: String,
     val fileName: String,
+    val expectedSha256: String? = null,
     val phase: String = "starting",
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
@@ -144,7 +149,11 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     private val sftpClient = SftpClient()
     private val wifiServer = WifiFileServer()
 
+    @Volatile
     private var nearbyBridge: NearbyBridge? = null
+
+    @Volatile
+    private var lanStarting: Boolean = false
 
     private val defaultRoot = repo.defaultInternalPath()
 
@@ -176,19 +185,26 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
-        runCatching { nearbyBridge?.shutdown() }
+        val bridge = nearbyBridge
         nearbyBridge = null
-        wifiServer.stop()
+        Thread {
+            runCatching { bridge?.shutdown() }
+            runCatching { wifiServer.stop() }
+        }.start()
         CrateTransferService.stop(getApplication())
         super.onCleared()
     }
 
-    fun checkAllFilesPermission(): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    fun checkAllFilesPermission(): Boolean {
+        val app = getApplication<Application>()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {
-            true
+            val r = ContextCompat.checkSelfPermission(app, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            val w = ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            r && w
         }
+    }
 
     fun recheckPermissions() {
         val granted = checkAllFilesPermission()
@@ -204,6 +220,10 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     fun setActivePane(paneIndex: Int) {
         _state.update { it.copy(activePaneIndex = paneIndex.coerceIn(0, 1)) }
+    }
+
+    fun setPaneFilter(paneIndex: Int, query: String) {
+        updateActiveTab(paneIndex) { it.copy(filterQuery = query) }
     }
 
     fun toggleShowHidden() {
@@ -306,6 +326,19 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun canNavigateUp(paneIndex: Int): Boolean {
+        val loc = paneOf(paneIndex).activeTab.location
+        return when (loc) {
+            is PaneLocation.LocalDir -> {
+                val cur = File(loc.path)
+                val parent = cur.parentFile ?: return false
+                loc.path != defaultRoot && parent.canRead()
+            }
+            is PaneLocation.SafTreeDir -> loc.ancestors.isNotEmpty()
+            is PaneLocation.ArchiveVirtualDir -> true
+        }
+    }
+
     fun openEntry(paneIndex: Int, entry: FileEntry) {
         val tab = paneOf(paneIndex).activeTab
         when (val loc = tab.location) {
@@ -324,6 +357,8 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                             openArchiveVirtual(paneIndex, entry.path, null)
                         }
                     }
+                } else {
+                    openLocalFile(entry)
                 }
             }
             is PaneLocation.SafTreeDir -> {
@@ -342,14 +377,45 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
             }
             is PaneLocation.ArchiveVirtualDir -> {
                 if (entry.isDir) {
-                    navigateTab(
-                        paneIndex,
-                        loc.copy(innerDir = entry.path),
-                        entry.name
-                    )
+                    navigateTab(paneIndex, loc.copy(innerDir = entry.path), entry.name)
                 } else {
-                    postMessage("Archive entry: ${entry.path} (${formatBytes(entry.sizeBytes)})")
+                    extractArchiveEntry(paneIndex, entry, toOppositePane = false)
                 }
+            }
+        }
+    }
+
+    fun openLocalFile(entry: FileEntry) {
+        viewModelScope.launch {
+            runCatching { apkManager.openWithSystem(entry.path, entry.mimeType) }
+                .onFailure { err -> postMessage("No viewer found for ${entry.name}: ${err.message}") }
+        }
+    }
+
+    fun extractArchiveEntry(paneIndex: Int, entry: FileEntry, toOppositePane: Boolean) {
+        val loc = paneOf(paneIndex).activeTab.location as? PaneLocation.ArchiveVirtualDir ?: return
+        val destPath = if (toOppositePane) {
+            (paneOf(1 - paneIndex).activeTab.location as? PaneLocation.LocalDir)?.path ?: loc.returnLocalPath
+        } else {
+            loc.returnLocalPath
+        }
+        _state.update { it.copy(busyOverlayMessage = "Extracting ${entry.name}…") }
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = runCatching {
+                CrateRustBridge.extractArchive(
+                    archivePath = loc.hostArchivePath,
+                    destDir = destPath,
+                    onlyEntries = listOf(entry.path),
+                    password = loc.password
+                )
+            }
+            _state.update { it.copy(busyOverlayMessage = null) }
+            res.onSuccess {
+                postMessage("Extracted ${entry.name} to ${File(destPath).name}")
+                refreshPane(0)
+                refreshPane(1)
+            }.onFailure { err ->
+                postMessage("Extract error: ${err.message}")
             }
         }
     }
@@ -386,6 +452,10 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         when (val loc = tab.location) {
             is PaneLocation.LocalDir -> {
                 val parent = File(loc.path).parentFile ?: return
+                if (!parent.canRead()) {
+                    postMessage("At root storage boundary")
+                    return
+                }
                 navigateTab(
                     paneIndex,
                     PaneLocation.LocalDir(parent.absolutePath),
@@ -448,12 +518,12 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     fun renameEntry(paneIndex: Int, entry: FileEntry, newName: String) {
         val loc = paneOf(paneIndex).activeTab.location
         if (loc is PaneLocation.ArchiveVirtualDir) {
-            postMessage("Rename inside virtual archive is not supported; extract & repack instead")
+            postMessage("Rename inside virtual archive is not supported")
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             val ok = repo.renameEntry(entry, newName)
-            postMessage(if (ok) "Renamed to $newName" else "Rename failed")
+            postMessage(if (ok) "Renamed to $newName" else "Rename failed (name exists or invalid)")
             refreshPane(paneIndex)
         }
     }
@@ -531,9 +601,19 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun extractArchiveToOppositePane(sourcePaneIndex: Int, archiveEntry: FileEntry, password: String? = null) {
+    fun extractArchive(
+        sourcePaneIndex: Int,
+        archiveEntry: FileEntry,
+        toOppositePane: Boolean,
+        password: String? = null,
+    ) {
         val dstLoc = paneOf(1 - sourcePaneIndex).activeTab.location as? PaneLocation.LocalDir
-        val destPath = dstLoc?.path ?: File(archiveEntry.path).parent ?: defaultRoot
+        val curLoc = paneOf(sourcePaneIndex).activeTab.location as? PaneLocation.LocalDir
+        val destPath = if (toOppositePane) {
+            dstLoc?.path ?: File(archiveEntry.path).parent ?: defaultRoot
+        } else {
+            curLoc?.path ?: File(archiveEntry.path).parent ?: defaultRoot
+        }
         val outDir = File(destPath, File(archiveEntry.name).nameWithoutExtension).apply { mkdirs() }
         _state.update { it.copy(busyOverlayMessage = "Extracting ${archiveEntry.name}…") }
         viewModelScope.launch(Dispatchers.IO) {
@@ -842,9 +922,11 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     fun toggleWifiFileServer() {
         val running = wifiServer.isRunning
         if (running) {
-            wifiServer.stop()
-            _state.update { it.copy(network = it.network.copy(wifiServerRunning = false)) }
-            postMessage("Stopped Wi-Fi HTTP/FTP server")
+            viewModelScope.launch(Dispatchers.IO) {
+                wifiServer.stop()
+                _state.update { it.copy(network = it.network.copy(wifiServerRunning = false)) }
+                postMessage("Stopped Wi-Fi HTTP/FTP server")
+            }
         } else {
             val root = activeLocalDirOrDefault()
             val rootFile = File(root)
@@ -873,14 +955,20 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     // -------------------------------------------------------------------------
 
     fun startLanNode(deviceName: String = _state.value.lan.deviceName) {
-        if (nearbyBridge != null) return
+        if (nearbyBridge != null || lanStarting) return
+        lanStarting = true
         val app = getApplication<Application>()
         val stateDir = File(app.filesDir, "nearby_state").apply { mkdirs() }.absolutePath
-        val inboxDir = File(defaultRoot, "Download/Crate").apply { mkdirs() }.absolutePath
+        val preferredInbox = File(defaultRoot, "Download/Crate")
+        val inboxDir = if (preferredInbox.exists() || preferredInbox.mkdirs()) {
+            preferredInbox.absolutePath
+        } else {
+            File(app.getExternalFilesDir("Inbox") ?: app.filesDir, "Crate").apply { mkdirs() }.absolutePath
+        }
         CrateTransferService.update(app, "Crate Ferry LAN", "Listening on _crate._udp.local.")
 
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            try {
                 val bridge = CrateRustBridge.startLanNode(
                     deviceName = deviceName.ifBlank { "Crate Android" },
                     stateDir = stateDir,
@@ -988,14 +1076,16 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                         )
                     )
                 }
-            }.onFailure { err ->
+            } catch (err: Exception) {
                 postMessage("LAN Ferry start failed: ${err.message}")
+            } finally {
+                lanStarting = false
             }
         }
     }
 
     fun stopLanNode() {
-        runCatching { nearbyBridge?.shutdown() }
+        val bridge = nearbyBridge
         nearbyBridge = null
         CrateTransferService.stop(getApplication())
         _state.update {
@@ -1007,6 +1097,9 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                     peers = emptyList(),
                 )
             )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { bridge?.shutdown() }
         }
     }
 
@@ -1026,7 +1119,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     fun pairPeer(peerId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { nearbyBridge?.pair(peerId) }
-                .onFailure { postMessage("Pair failed: ${it.message}") }
+                .onFailure { postMessage("Pair failed: ${errOrDefault(it)}") }
         }
     }
 
@@ -1054,7 +1147,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
                 _state.update { it.copy(lan = it.lan.copy(pendingSharePaths = emptyList())) }
-            }.onFailure { postMessage("Send failed: ${it.message}") }
+            }.onFailure { postMessage("Send failed: ${errOrDefault(it)}") }
         }
     }
 
@@ -1074,7 +1167,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                         total = paths.sumOf { File(it).length() },
                     )
                 )
-            }.onFailure { postMessage("Direct send failed: ${it.message}") }
+            }.onFailure { postMessage("Direct send failed: ${errOrDefault(it)}") }
         }
     }
 
@@ -1087,7 +1180,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                         s.copy(lan = s.lan.copy(incomingOffers = s.lan.incomingOffers.filterNot { it.id == offerId }))
                     }
                 }
-                .onFailure { postMessage("Accept error: ${it.message}") }
+                .onFailure { postMessage("Accept error: ${errOrDefault(it)}") }
         }
     }
 
@@ -1125,6 +1218,10 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         postMessage("Staged ${paths.size} item(s) for Crate Ferry LAN")
     }
 
+    fun clearPendingSharePaths() {
+        _state.update { it.copy(lan = it.lan.copy(pendingSharePaths = emptyList())) }
+    }
+
     // -------------------------------------------------------------------------
     // Segmented Download Accelerator (Rust rf-download)
     // -------------------------------------------------------------------------
@@ -1143,20 +1240,25 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         val task = DownloadTaskState(
             url = cleanUrl,
             destDir = destDir,
-            fileName = fileName?.ifBlank { null } ?: cleanUrl.substringAfterLast('/').substringBefore('?').ifBlank { "download.bin" }
+            fileName = fileName?.ifBlank { null } ?: cleanUrl.substringAfterLast('/').substringBefore('?').ifBlank { "download.bin" },
+            expectedSha256 = expectedSha256?.ifBlank { null },
         )
         _state.update { it.copy(downloads = listOf(task) + it.downloads) }
+        launchDownloadWorker(task, task.handle)
+    }
+
+    private fun launchDownloadWorker(task: DownloadTaskState, handle: DownloadHandle) {
         val app = getApplication<Application>()
         CrateTransferService.update(app, "Crate Accelerator", "Downloading ${task.fileName}")
 
         viewModelScope.launch(Dispatchers.IO) {
             val result = runCatching {
                 CrateRustBridge.downloadSegmented(
-                    url = cleanUrl,
-                    destDir = destDir,
-                    fileName = fileName?.ifBlank { null },
-                    expectedSha256 = expectedSha256?.ifBlank { null },
-                    handle = task.handle,
+                    url = task.url,
+                    destDir = task.destDir,
+                    fileName = task.fileName.ifBlank { null },
+                    expectedSha256 = task.expectedSha256,
+                    handle = handle,
                     onProgress = { info: DownloadStatusInfo ->
                         updateDownload(task.id) { cur ->
                             cur.copy(
@@ -1183,15 +1285,30 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                 )
             }
             result.onSuccess { outPath ->
-                updateDownload(task.id) {
-                    it.copy(phase = "completed", finalPath = outPath, speedBps = 0L, etaSeconds = 0L, paused = false)
+                when (outPath) {
+                    "PAUSED" -> {
+                        updateDownload(task.id) {
+                            it.copy(phase = "paused", paused = true, speedBps = 0L)
+                        }
+                        CrateTransferService.update(app, "Crate Accelerator", "Paused: ${task.fileName}")
+                    }
+                    "CANCELLED" -> {
+                        updateDownload(task.id) {
+                            it.copy(phase = "cancelled", error = "Cancelled", speedBps = 0L, paused = false)
+                        }
+                    }
+                    else -> {
+                        updateDownload(task.id) {
+                            it.copy(phase = "completed", finalPath = outPath, speedBps = 0L, etaSeconds = 0L, paused = false)
+                        }
+                        postMessage("Saved ${File(outPath).name}")
+                        refreshPane(0)
+                        refreshPane(1)
+                    }
                 }
-                postMessage("Saved ${File(outPath).name}")
-                refreshPane(0)
-                refreshPane(1)
             }.onFailure { err ->
                 updateDownload(task.id) {
-                    it.copy(phase = "failed", error = err.message ?: "Download error", speedBps = 0L)
+                    it.copy(phase = "failed", error = err.message ?: "Download error", speedBps = 0L, paused = false)
                 }
             }
         }
@@ -1199,19 +1316,26 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     fun togglePauseDownload(id: String) {
         val task = _state.value.downloads.firstOrNull { it.id == id } ?: return
-        if (task.paused) {
-            task.handle.resume()
-            updateDownload(id) { it.copy(paused = false, phase = "resuming") }
+        if (task.paused || task.phase == "failed") {
+            val freshHandle = CrateRustBridge.createDownloadController()
+            val updated = task.copy(
+                paused = false,
+                phase = "resuming",
+                error = null,
+                handle = freshHandle,
+            )
+            updateDownload(id) { updated }
+            launchDownloadWorker(updated, freshHandle)
         } else {
             task.handle.pause()
-            updateDownload(id) { it.copy(paused = true, phase = "paused") }
+            updateDownload(id) { it.copy(paused = true, phase = "pausing", speedBps = 0L) }
         }
     }
 
     fun cancelDownload(id: String) {
         val task = _state.value.downloads.firstOrNull { it.id == id } ?: return
         task.handle.cancel()
-        updateDownload(id) { it.copy(phase = "cancelled", error = "Cancelled") }
+        updateDownload(id) { it.copy(phase = "cancelled", paused = false, error = "Cancelled", speedBps = 0L) }
     }
 
     // -------------------------------------------------------------------------
@@ -1252,7 +1376,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     private fun navigateTab(paneIndex: Int, location: PaneLocation, title: String) {
         updateActiveTab(paneIndex) {
-            it.copy(location = location, title = title, selectedIds = emptySet(), dirStats = null)
+            it.copy(location = location, title = title, selectedIds = emptySet(), dirStats = null, filterQuery = "")
         }
         refreshPane(paneIndex)
     }
@@ -1271,6 +1395,8 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
             s.copy(downloads = s.downloads.map { if (it.id == id) transform(it) else it })
         }
     }
+
+    private fun errOrDefault(t: Throwable): String = t.message ?: t::class.java.simpleName
 
     private fun postMessage(msg: String) {
         _state.update { it.copy(snackbarMessage = msg) }

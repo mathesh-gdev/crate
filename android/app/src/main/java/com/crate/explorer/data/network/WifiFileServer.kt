@@ -38,15 +38,21 @@ class WifiFileServer {
     fun start(rootDir: File, httpPort: Int = 8080, ftpPort: Int = 2121) {
         stop()
         val canonicalRoot = rootDir.canonicalFile
-        httpSocket = ServerSocket(httpPort)
-        ftpSocket = ServerSocket(ftpPort)
+        httpSocket = ServerSocket().apply {
+            reuseAddress = true
+            bind(InetSocketAddress(httpPort))
+        }
+        ftpSocket = ServerSocket().apply {
+            reuseAddress = true
+            bind(InetSocketAddress(ftpPort))
+        }
         isRunning = true
 
         httpJob = scope.launch {
             val server = httpSocket ?: return@launch
             while (isActive && !server.isClosed) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
-                launch { handleHttpClient(client, canonicalRoot) }
+                launch { runCatching { handleHttpClient(client, canonicalRoot) } }
             }
         }
 
@@ -54,7 +60,7 @@ class WifiFileServer {
             val server = ftpSocket ?: return@launch
             while (isActive && !server.isClosed) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
-                launch { handleFtpClient(client, canonicalRoot) }
+                launch { runCatching { handleFtpClient(client, canonicalRoot) } }
             }
         }
     }
@@ -147,11 +153,12 @@ class WifiFileServer {
     private fun buildDirectoryHtml(root: File, dir: File): String {
         val rel = dir.canonicalFile.relativeTo(root).path.replace('\\', '/')
         val display = if (rel.isEmpty()) "/" else "/$rel"
+        val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val rows = StringBuilder()
         if (dir.canonicalFile != root) {
             val parentRel = dir.canonicalFile.parentFile?.relativeTo(root)?.path?.replace('\\', '/').orEmpty()
             val href = "/" + parentRel.split('/').filter { it.isNotEmpty() }
-                .joinToString("/") { URLEncoder.encode(it, "UTF-8") }
+                .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
             rows.append("<tr><td><a href=\"$href\">.. (Parent Directory)</a></td><td>DIR</td><td></td></tr>")
         }
         val items = (dir.listFiles() ?: emptyArray())
@@ -162,12 +169,13 @@ class WifiFileServer {
                 .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
             val label = escapeHtml(item.name) + if (item.isDirectory) "/" else ""
             val size = if (item.isDirectory) "DIR" else escapeHtml(formatBytes(item.length()))
-            rows.append("<tr><td><a href=\"$href\">$label</a></td><td>$size</td><td>${item.lastModified()}</td></tr>")
+            val dateStr = dateFmt.format(Date(item.lastModified()))
+            rows.append("<tr><td><a href=\"$href\">$label</a></td><td>$size</td><td>$dateStr</td></tr>")
         }
         return """
             <!doctype html>
             <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>Crate Wi-Fi Server — $display</title>
+            <title>Crate Wi-Fi Server — ${escapeHtml(display)}</title>
             <style>
             body{font-family:system-ui,sans-serif;background:#18181B;color:#F4F4F5;margin:24px;}
             h1{color:#EA580C;font-size:20px;} a{color:#FB923C;text-decoration:none;} a:hover{text-decoration:underline;}
@@ -207,140 +215,155 @@ class WifiFileServer {
             }
 
             reply(220, "Crate Wi-Fi FTP Server Ready")
-            while (true) {
-                val line = reader.readLine() ?: break
-                val cmd = line.substringBefore(' ').uppercase(Locale.ROOT)
-                val arg = line.substringAfter(' ', "").trim()
-                when (cmd) {
-                    "USER" -> reply(331, "Anonymous login ok")
-                    "PASS" -> reply(230, "Logged in")
-                    "SYST" -> reply(215, "UNIX Type: L8")
-                    "FEAT" -> {
-                        writer.write("211-Features:\r\n UTF8\r\n PASV\r\n SIZE\r\n211 End\r\n")
-                        writer.flush()
-                    }
-                    "OPTS" -> reply(200, "OK")
-                    "TYPE" -> reply(200, "Type set")
-                    "PWD", "XPWD" -> {
-                        val rel = "/" + cwd.canonicalFile.relativeTo(root).path.replace('\\', '/')
-                        reply(257, "\"${rel.replace("//", "/")}\"")
-                    }
-                    "CWD" -> {
-                        val next = resolveFtpPath(root, cwd, arg)
-                        if (next != null && next.isDirectory) {
-                            cwd = next
-                            reply(250, "Directory changed")
-                        } else {
-                            reply(550, "Directory not found")
+            try {
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    val cmd = line.substringBefore(' ').uppercase(Locale.ROOT)
+                    val arg = line.substringAfter(' ', "").trim()
+                    when (cmd) {
+                        "USER" -> reply(331, "Anonymous login ok")
+                        "PASS" -> reply(230, "Logged in")
+                        "SYST" -> reply(215, "UNIX Type: L8")
+                        "FEAT" -> {
+                            writer.write("211-Features:\r\n UTF8\r\n PASV\r\n SIZE\r\n211 End\r\n")
+                            writer.flush()
                         }
-                    }
-                    "CDUP" -> {
-                        val parent = cwd.canonicalFile.parentFile
-                        if (parent != null && parent.canonicalPath.startsWith(root.canonicalPath)) {
-                            cwd = parent
+                        "OPTS" -> reply(200, "OK")
+                        "TYPE" -> reply(200, "Type set")
+                        "PWD", "XPWD" -> {
+                            val rel = "/" + cwd.canonicalFile.relativeTo(root).path.replace('\\', '/')
+                            reply(257, "\"${rel.replace("//", "/")}\"")
                         }
-                        reply(250, "OK")
-                    }
-                    "PASV" -> {
-                        runCatching { passiveServer?.close() }
-                        val ps = ServerSocket(0)
-                        passiveServer = ps
-                        val port = ps.localPort
-                        val ip = localIpAddress().replace('.', ',')
-                        val p1 = port / 256
-                        val p2 = port % 256
-                        reply(227, "Entering Passive Mode ($ip,$p1,$p2)")
-                    }
-                    "PORT" -> {
-                        val nums = arg.split(',').mapNotNull { it.toIntOrNull() }
-                        if (nums.size == 6) {
-                            val host = "${nums[0]}.${nums[1]}.${nums[2]}.${nums[3]}"
-                            val port = nums[4] * 256 + nums[5]
-                            activeAddr = InetSocketAddress(host, port)
-                            reply(200, "PORT command successful")
-                        } else {
-                            reply(501, "Syntax error")
+                        "CWD" -> {
+                            val next = resolveFtpPath(root, cwd, arg)
+                            if (next != null && next.isDirectory) {
+                                cwd = next
+                                reply(250, "Directory changed")
+                            } else {
+                                reply(550, "Directory not found")
+                            }
                         }
-                    }
-                    "SIZE" -> {
-                        val f = resolveFtpPath(root, cwd, arg)
-                        if (f != null && f.isFile) reply(213, "${f.length()}") else reply(550, "Not found")
-                    }
-                    "LIST", "NLST" -> {
-                        reply(150, "Opening data connection")
-                        val data = openDataSocket()
-                        if (data == null) {
-                            reply(425, "Can't open data connection")
-                        } else {
-                            data.use { ds ->
-                                val out = BufferedWriter(OutputStreamWriter(ds.getOutputStream(), StandardCharsets.UTF_8))
-                                val files = (cwd.listFiles() ?: emptyArray())
-                                    .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
-                                for (f in files) {
-                                    if (cmd == "NLST") {
-                                        out.write("${f.name}\r\n")
-                                    } else {
-                                        val perm = if (f.isDirectory) "drwxr-xr-x" else "-rw-r--r--"
-                                        val size = if (f.isDirectory) 0L else f.length()
-                                        val date = listFmt.format(Date(f.lastModified()))
-                                        out.write("$perm 1 crate crate $size $date ${f.name}\r\n")
+                        "CDUP" -> {
+                            val parent = cwd.canonicalFile.parentFile
+                            if (parent != null && isInsideRoot(root, parent)) {
+                                cwd = parent
+                            }
+                            reply(250, "OK")
+                        }
+                        "PASV" -> {
+                            runCatching { passiveServer?.close() }
+                            val ps = ServerSocket(0)
+                            passiveServer = ps
+                            val port = ps.localPort
+                            val localIp = (sock.localAddress as? Inet4Address)?.hostAddress
+                                ?.takeUnless { it == "0.0.0.0" }
+                                ?: localIpAddress()
+                            val ip = localIp.replace('.', ',')
+                            val p1 = port / 256
+                            val p2 = port % 256
+                            reply(227, "Entering Passive Mode ($ip,$p1,$p2)")
+                        }
+                        "PORT" -> {
+                            val nums = arg.split(',').mapNotNull { it.toIntOrNull() }
+                            if (nums.size == 6) {
+                                val host = "${nums[0]}.${nums[1]}.${nums[2]}.${nums[3]}"
+                                val port = nums[4] * 256 + nums[5]
+                                activeAddr = InetSocketAddress(host, port)
+                                reply(200, "PORT command successful")
+                            } else {
+                                reply(501, "Syntax error")
+                            }
+                        }
+                        "SIZE" -> {
+                            val f = resolveFtpPath(root, cwd, arg)
+                            if (f != null && f.isFile) reply(213, "${f.length()}") else reply(550, "Not found")
+                        }
+                        "LIST", "NLST" -> {
+                            val listTarget = if (arg.isEmpty() || arg.startsWith("-")) {
+                                cwd
+                            } else {
+                                resolveFtpPath(root, cwd, arg)
+                            }
+                            if (listTarget == null || !listTarget.exists()) {
+                                reply(550, "Directory not found")
+                            } else {
+                                reply(150, "Opening data connection")
+                                val data = openDataSocket()
+                                if (data == null) {
+                                    reply(425, "Can't open data connection")
+                                } else {
+                                    data.use { ds ->
+                                        val out = BufferedWriter(OutputStreamWriter(ds.getOutputStream(), StandardCharsets.UTF_8))
+                                        val files = (listTarget.listFiles() ?: emptyArray())
+                                            .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
+                                        for (f in files) {
+                                            if (cmd == "NLST") {
+                                                out.write("${f.name}\r\n")
+                                            } else {
+                                                val perm = if (f.isDirectory) "drwxr-xr-x" else "-rw-r--r--"
+                                                val size = if (f.isDirectory) 0L else f.length()
+                                                val date = listFmt.format(Date(f.lastModified()))
+                                                out.write("$perm 1 crate crate $size $date ${f.name}\r\n")
+                                            }
+                                        }
+                                        out.flush()
                                     }
+                                    reply(226, "Transfer complete")
                                 }
-                                out.flush()
                             }
-                            reply(226, "Transfer complete")
                         }
-                    }
-                    "RETR" -> {
-                        val f = resolveFtpPath(root, cwd, arg)
-                        if (f == null || !f.isFile) {
-                            reply(550, "File not found")
-                        } else {
-                            reply(150, "Opening data connection")
-                            val data = openDataSocket()
-                            if (data == null) {
-                                reply(425, "Can't open data connection")
+                        "RETR" -> {
+                            val f = resolveFtpPath(root, cwd, arg)
+                            if (f == null || !f.isFile) {
+                                reply(550, "File not found")
                             } else {
-                                data.use { ds -> f.inputStream().use { it.copyTo(ds.getOutputStream(), 128 * 1024) } }
-                                reply(226, "Transfer complete")
+                                reply(150, "Opening data connection")
+                                val data = openDataSocket()
+                                if (data == null) {
+                                    reply(425, "Can't open data connection")
+                                } else {
+                                    data.use { ds -> f.inputStream().use { it.copyTo(ds.getOutputStream(), 128 * 1024) } }
+                                    reply(226, "Transfer complete")
+                                }
                             }
                         }
-                    }
-                    "STOR" -> {
-                        val f = resolveFtpPath(root, cwd, arg)
-                        if (f == null) {
-                            reply(550, "Invalid path")
-                        } else {
-                            reply(150, "Opening data connection")
-                            val data = openDataSocket()
-                            if (data == null) {
-                                reply(425, "Can't open data connection")
+                        "STOR" -> {
+                            val f = resolveFtpPath(root, cwd, arg)
+                            if (f == null || f.parentFile?.exists() != true) {
+                                reply(550, "Invalid path")
                             } else {
-                                data.use { ds -> f.outputStream().use { ds.getInputStream().copyTo(it, 128 * 1024) } }
-                                reply(226, "Transfer complete")
+                                reply(150, "Opening data connection")
+                                val data = openDataSocket()
+                                if (data == null) {
+                                    reply(425, "Can't open data connection")
+                                } else {
+                                    data.use { ds -> f.outputStream().use { ds.getInputStream().copyTo(it, 128 * 1024) } }
+                                    reply(226, "Transfer complete")
+                                }
                             }
                         }
-                    }
-                    "MKD" -> {
-                        val d = resolveFtpPath(root, cwd, arg)
-                        if (d != null && d.mkdirs()) reply(257, "\"$arg\" created") else reply(550, "Failed")
-                    }
-                    "DELE", "RMD" -> {
-                        val target = resolveFtpPath(root, cwd, arg)
-                        if (target != null && target != root && target.deleteRecursively()) {
-                            reply(250, "Deleted")
-                        } else {
-                            reply(550, "Delete failed")
+                        "MKD" -> {
+                            val d = resolveFtpPath(root, cwd, arg)
+                            if (d != null && d.mkdirs()) reply(257, "\"$arg\" created") else reply(550, "Failed")
                         }
+                        "DELE", "RMD" -> {
+                            val target = resolveFtpPath(root, cwd, arg)
+                            if (target != null && target != root && target.deleteRecursively()) {
+                                reply(250, "Deleted")
+                            } else {
+                                reply(550, "Delete failed")
+                            }
+                        }
+                        "QUIT" -> {
+                            reply(221, "Goodbye")
+                            break
+                        }
+                        else -> reply(502, "Command not implemented")
                     }
-                    "QUIT" -> {
-                        reply(221, "Goodbye")
-                        break
-                    }
-                    else -> reply(502, "Command not implemented")
                 }
+            } finally {
+                runCatching { passiveServer?.close() }
             }
-            runCatching { passiveServer?.close() }
         }
     }
 
@@ -351,13 +374,19 @@ class WifiFileServer {
             File(cwd, arg)
         }
         val canon = runCatching { candidate.canonicalFile }.getOrNull() ?: return null
-        return if (canon == root || canon.path.startsWith(root.path + File.separator)) canon else null
+        return if (isInsideRoot(root, canon)) canon else null
     }
 
     private fun resolveConfined(root: File, relPath: String): File? {
         val candidate = if (relPath.isEmpty()) root else File(root, relPath)
         val canon = runCatching { candidate.canonicalFile }.getOrNull() ?: return null
-        return if (canon == root || canon.path.startsWith(root.path + File.separator)) canon else null
+        return if (isInsideRoot(root, canon)) canon else null
+    }
+
+    private fun isInsideRoot(root: File, canon: File): Boolean {
+        if (canon == root) return true
+        val prefix = if (root.path == "/") "/" else "${root.path}${File.separator}"
+        return canon.path.startsWith(prefix)
     }
 
     private fun escapeHtml(s: String): String = s

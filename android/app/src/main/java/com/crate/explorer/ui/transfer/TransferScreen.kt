@@ -17,11 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -54,6 +54,7 @@ import uniffi.rf_android_bridge.VisibilityMode
 fun TransferScreen(
     uiState: ExplorerUiState,
     viewModel: ExplorerViewModel,
+    onPickFilesForLan: () -> Unit,
 ) {
     val lan = uiState.lan
     var downloadUrl by remember { mutableStateOf("") }
@@ -85,6 +86,7 @@ fun TransferScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
+                        enabled = downloadUrl.isNotBlank(),
                         onClick = {
                             viewModel.startSegmentedDownload(downloadUrl)
                             downloadUrl = ""
@@ -114,16 +116,21 @@ fun TransferScreen(
                             }
                             Text(meta, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (task.phase != "completed" && task.phase != "failed" && task.phase != "cancelled") {
+                        if (task.phase != "completed" && task.phase != "cancelled") {
                             IconButton(onClick = { viewModel.togglePauseDownload(task.id) }) {
-                                Icon(if (task.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null)
+                                Icon(
+                                    if (task.paused || task.phase == "failed") Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                                    contentDescription = if (task.paused || task.phase == "failed") "Resume" else "Pause"
+                                )
                             }
-                            IconButton(onClick = { viewModel.cancelDownload(task.id) }) {
-                                Icon(Icons.Outlined.Close, null)
+                            if (task.phase != "failed") {
+                                IconButton(onClick = { viewModel.cancelDownload(task.id) }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Cancel")
+                                }
                             }
                         }
                     }
-                    if (task.totalBytes > 0 && task.phase != "completed") {
+                    if (task.totalBytes > 0 && task.phase != "completed" && task.phase != "cancelled") {
                         LinearProgressIndicator(
                             progress = { (task.downloadedBytes.toFloat() / task.totalBytes.toFloat()).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth()
@@ -188,12 +195,25 @@ fun TransferScreen(
 
                     val queuedCount = if (lan.pendingSharePaths.isNotEmpty()) lan.pendingSharePaths.size
                     else viewModel.selectedLocalPathsInActivePane().size
-                    Text(
-                        if (queuedCount > 0) "Ready to send $queuedCount file(s)/folder(s) on tap."
-                        else "Select files in Explorer or share from Android to queue items.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            if (queuedCount > 0) "Ready to send $queuedCount file(s)/folder(s)."
+                            else "Select in Explorer or pick files directly.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(onClick = onPickFilesForLan) {
+                            Icon(Icons.Outlined.FolderOpen, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Pick")
+                        }
+                        if (lan.pendingSharePaths.isNotEmpty()) {
+                            TextButton(onClick = { viewModel.clearPendingSharePaths() }) {
+                                Text("Clear")
+                            }
+                        }
+                    }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -203,10 +223,13 @@ fun TransferScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedButton(onClick = {
-                            val items = lan.pendingSharePaths.ifEmpty { viewModel.selectedLocalPathsInActivePane() }
-                            viewModel.sendToAddress(directPeerAddr, items)
-                        }) {
+                        OutlinedButton(
+                            enabled = directPeerAddr.isNotBlank(),
+                            onClick = {
+                                val items = lan.pendingSharePaths.ifEmpty { viewModel.selectedLocalPathsInActivePane() }
+                                viewModel.sendToAddress(directPeerAddr, items)
+                            }
+                        ) {
                             Text("Send")
                         }
                     }
@@ -295,30 +318,5 @@ fun TransferScreen(
                 }
             }
         }
-    }
-
-    lan.pairingPrompt?.let { prompt ->
-        AlertDialog(
-            onDismissRequest = { viewModel.confirmPairing(prompt.peerId, false) },
-            title = { Text("Pair with ${prompt.peerName}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Confirm the 6-digit code matches the other Crate device:")
-                    Text(
-                        prompt.code,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = { viewModel.confirmPairing(prompt.peerId, true) }) { Text("Confirm Pair") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.confirmPairing(prompt.peerId, false) }) { Text("Decline") }
-            }
-        )
     }
 }

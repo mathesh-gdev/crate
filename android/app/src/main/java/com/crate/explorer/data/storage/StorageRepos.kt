@@ -166,7 +166,7 @@ class StorageRepo(private val context: Context) {
 
     fun createFolder(location: PaneLocation, name: String): Boolean {
         val clean = name.trim()
-        if (clean.isEmpty() || clean.contains('/')) return false
+        if (clean.isEmpty() || clean == "." || clean == ".." || clean.contains('/')) return false
         return when (location) {
             is PaneLocation.LocalDir -> File(location.path, clean).mkdirs()
             is PaneLocation.SafTreeDir -> {
@@ -179,13 +179,14 @@ class StorageRepo(private val context: Context) {
 
     fun renameEntry(entry: FileEntry, newName: String): Boolean {
         val clean = newName.trim()
-        if (clean.isEmpty() || clean.contains('/')) return false
+        if (clean.isEmpty() || clean == "." || clean == ".." || clean.contains('/')) return false
         val safUri = entry.safUri
         return if (safUri != null) {
             DocumentFile.fromTreeUri(context, safUri)?.renameTo(clean) ?: false
         } else {
             val src = File(entry.path)
             val dst = File(src.parentFile ?: return false, clean)
+            if (dst.exists()) return false
             src.renameTo(dst)
         }
     }
@@ -211,15 +212,34 @@ class StorageRepo(private val context: Context) {
                     if (move) safDoc.delete()
                 } else {
                     val src = File(entry.path)
+                    val canonSrc = src.canonicalFile
+                    val canonDstDir = targetDir.canonicalFile
+                    val canonTarget = target.canonicalFile
+                    if (canonDstDir == canonSrc || canonDstDir.path.startsWith(canonSrc.path + File.separator)) {
+                        error("Cannot copy or move a folder into itself")
+                    }
+                    if (canonTarget == canonSrc) {
+                        if (move) return
+                        val copyTarget = allocateCopyName(targetDir, src)
+                        if (!src.copyRecursively(copyTarget, overwrite = false)) {
+                            error("Copy failed for ${src.name}")
+                        }
+                        return
+                    }
                     if (move && src.renameTo(target)) return
-                    src.copyRecursively(target, overwrite = true)
-                    if (move) src.deleteRecursively()
+                    if (!src.copyRecursively(target, overwrite = true)) {
+                        error("Transfer failed for ${src.name}")
+                    }
+                    if (move && !src.deleteRecursively()) {
+                        error("Copied ${src.name} but could not remove source")
+                    }
                 }
             }
             is PaneLocation.SafTreeDir -> {
                 val destParent = DocumentFile.fromTreeUri(context, dest.currentUri)
                     ?: error("Cannot access destination SAF folder")
                 if (entry.safUri != null) {
+                    if (entry.safUri == dest.currentUri) error("Cannot copy a folder into itself")
                     val srcDoc = DocumentFile.fromTreeUri(context, entry.safUri)
                         ?: error("Cannot access source document")
                     copySafDocToSafDir(srcDoc, destParent)
@@ -227,7 +247,9 @@ class StorageRepo(private val context: Context) {
                 } else {
                     val src = File(entry.path)
                     copyLocalFileToSafDir(src, destParent)
-                    if (move) src.deleteRecursively()
+                    if (move && !src.deleteRecursively()) {
+                        error("Copied ${src.name} to SAF but could not remove source")
+                    }
                 }
             }
             is PaneLocation.ArchiveVirtualDir -> {
@@ -249,6 +271,18 @@ class StorageRepo(private val context: Context) {
             }
         }
         return out
+    }
+
+    private fun allocateCopyName(dir: File, src: File): File {
+        val base = if (src.isDirectory) src.name else src.nameWithoutExtension
+        val ext = if (src.isDirectory || src.extension.isEmpty()) "" else ".${src.extension}"
+        var n = 1
+        while (true) {
+            val suffix = if (n == 1) " (copy)" else " (copy $n)"
+            val candidate = File(dir, "$base$suffix$ext")
+            if (!candidate.exists()) return candidate
+            n++
+        }
     }
 
     private fun resolveUriDisplayName(uri: Uri): String? {
