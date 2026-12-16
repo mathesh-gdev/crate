@@ -39,14 +39,25 @@ pub struct Theme {
 
 static CURRENT: RwLock<Option<Arc<Theme>>> = RwLock::new(None);
 
+const BUILTIN_CRATE_NAME: &str = "Crate";
+const BUILTIN_CRATE_TOML: &str = include_str!("../../../themes/crate/theme.toml");
+
+fn builtin_crate_theme() -> Theme {
+    let mut t = Theme { name: BUILTIN_CRATE_NAME.to_string(), ..Default::default() };
+    if let Ok((dark, light)) = parse_colors(BUILTIN_CRATE_TOML) {
+        (t.dark, t.light) = (dark, light);
+    }
+    t
+}
+
 /// `<settings folder>\themes`.
 pub fn dir() -> Option<PathBuf> {
     crate::settings::app_dir().map(|d| d.join("themes"))
 }
 
-/// The theme folders there, by name.
+/// The theme folders there, by name (plus the built-in `Crate` preset).
 pub fn list() -> Vec<String> {
-    let Some(d) = dir() else { return Vec::new() };
+    let Some(d) = dir() else { return vec![BUILTIN_CRATE_NAME.to_string()] };
     let mut v: Vec<String> = std::fs::read_dir(d)
         .into_iter()
         .flatten()
@@ -54,6 +65,9 @@ pub fn list() -> Vec<String> {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
+    if !v.iter().any(|s| s.eq_ignore_ascii_case(BUILTIN_CRATE_NAME)) {
+        v.push(BUILTIN_CRATE_NAME.to_string());
+    }
     v.sort_by_key(|s| s.to_lowercase());
     v
 }
@@ -67,7 +81,15 @@ pub fn set(name: &str) {
     // a theme is a folder IN the themes folder: one name, no way out of it or onto another drive or server (a private security report:
     // an imported settings file named "\\host\share" and the theme was read from there)
     let one_name = !name.is_empty() && !name.contains(['/', '\\', ':']) && name != "." && name != "..";
-    let theme = one_name.then(|| dir().map(|d| load(&d.join(name), name))).flatten().map(Arc::new);
+    let theme = if name.eq_ignore_ascii_case(BUILTIN_CRATE_NAME) {
+        let on_disk = dir().map(|d| d.join(name)).filter(|p| p.is_dir());
+        Some(Arc::new(match on_disk {
+            Some(p) => load(&p, name),
+            None => builtin_crate_theme(),
+        }))
+    } else {
+        one_name.then(|| dir().map(|d| load(&d.join(name), name))).flatten().map(Arc::new)
+    };
     if let Ok(mut c) = CURRENT.write() {
         *c = theme;
     }

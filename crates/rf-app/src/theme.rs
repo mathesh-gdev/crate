@@ -705,6 +705,32 @@ mod tests {
 /// popup that names no display is put on the first display whose scale makes its position land on it, and a submenu meant for the
 /// 100% monitor landed on the 125% one, a screen away and a quarter larger ("the menu breaks and shifts down"). The owner's
 /// coordinates are its display's, so that display is the one that reads them right.
+/// Preferred typography families from the Crate design system, resolved against installed Windows fonts.
+pub fn ui_font(cx: &App) -> SharedString {
+    static UI: std::sync::OnceLock<SharedString> = std::sync::OnceLock::new();
+    UI.get_or_init(|| pick_installed_font(cx, &["Inter", "Segoe UI Variable Text", "Segoe UI"])).clone()
+}
+
+pub fn heading_font(cx: &App) -> SharedString {
+    static HEADING: std::sync::OnceLock<SharedString> = std::sync::OnceLock::new();
+    HEADING.get_or_init(|| pick_installed_font(cx, &["Space Grotesk", "Inter", "Segoe UI Variable Display", "Segoe UI"])).clone()
+}
+
+pub fn mono_font(cx: &App) -> SharedString {
+    static MONO: std::sync::OnceLock<SharedString> = std::sync::OnceLock::new();
+    MONO.get_or_init(|| pick_installed_font(cx, &["JetBrains Mono", "Cascadia Mono", "Consolas"])).clone()
+}
+
+fn pick_installed_font(cx: &App, candidates: &[&str]) -> SharedString {
+    let installed = cx.text_system().all_font_names();
+    for want in candidates {
+        if installed.iter().any(|name| name.eq_ignore_ascii_case(want)) {
+            return (*want).to_string().into();
+        }
+    }
+    (*candidates.last().unwrap_or(&"Segoe UI")).to_string().into()
+}
+
 pub fn popup_display(owner: &Window, cx: &App) -> Option<DisplayId> {
     owner.display(cx).map(|d| d.id())
 }

@@ -2325,7 +2325,7 @@ impl Default for Settings {
             recent_arrivals: true,
             tab_shows_path: false,
             catch_explorer_windows: false,
-            theme_folder: String::new(),
+            theme_folder: "Crate".to_string(),
             tab_terminal_button: true,
             preview_details: true,
             preview_autoplay_video: false,
@@ -3254,9 +3254,11 @@ pub fn apply_component_theme(cx: &mut App) {
     Theme::update(cx, |t| t.background = gpui_kit::transparent_black());
     // Selected text in the inputs (the address bar, rename, search) in the accent: the toolkit's own light selection was all but
     // invisible on our light surfaces (issue 726).
+    crate::themes::set(&cx.global::<Settings>().theme_folder);
     Theme::update(cx, |t| {
         let dark = t.mode.is_dark();
-        let p = if dark { crate::theme::Palette::dark() } else { crate::theme::Palette::light() };
+        let mut p = if dark { crate::theme::Palette::dark() } else { crate::theme::Palette::light() };
+        crate::themes::apply(&mut p);
         t.selection = p.accent.opacity(if dark { 0.45 } else { 0.32 });
         // Match Windows 11's close button (#C42B1C hover, white X): gpui-component's dark default is pastel red-400 / red-600.
         t.danger = gpui_kit::rgb(0xC42B1C).into();
@@ -3266,11 +3268,12 @@ pub fn apply_component_theme(cx: &mut App) {
     // Tooltips take the menus' grey: the toolkit's dark popover is near-black. The Black theme keeps black.
     let black = cx.global::<Settings>().theme == ThemePref::Black;
     Theme::update(cx, |t| {
-        let p = match (black, t.mode.is_dark()) {
+        let mut p = match (black, t.mode.is_dark()) {
             (true, _) => crate::theme::Palette::black(),
             (false, true) => crate::theme::Palette::dark(),
             (false, false) => crate::theme::Palette::light(),
         };
+        crate::themes::apply(&mut p);
         t.popover = p.card_bg;
         t.tokens.popover = p.card_bg.into();
         t.popover_foreground = p.text;
@@ -3286,8 +3289,9 @@ pub fn apply_component_theme(cx: &mut App) {
         // with Explorer's measures, its typeface too: the classic File Explorer writes in Segoe UI, not in Windows 11's Segoe UI
         // Variable (other shapes, side by side)
         Theme::update(cx, |t| t.font_family = "Segoe UI".into());
-    } else if std::path::Path::new(r"C:\Windows\Fonts\SegUIVar.ttf").exists() {
-        Theme::update(cx, |t| t.font_family = "Segoe UI Variable Text".into());
+    } else {
+        let ui = crate::theme::ui_font(cx);
+        Theme::update(cx, |t| t.font_family = ui);
     }
 }
 

@@ -99,7 +99,7 @@ fn main() {
     locales();
     println!("cargo:rerun-if-changed=crate.rc");
     println!("cargo:rerun-if-changed=directlook.rc");
-    println!("cargo:rerun-if-changed=assets/rustyfiles.ico");
+    println!("cargo:rerun-if-changed=resources/crate.ico");
     println!("cargo:rerun-if-changed=assets/directlook.ico");
     // each exe gets its own name (Windows shows FileDescription in Open with / Task Manager)
     // The .rc files say 0.1.0 as a placeholder: the version resource (Task Manager, Properties →
@@ -111,9 +111,17 @@ fn main() {
         let ver = std::env::var("CARGO_PKG_VERSION").unwrap();
         let nums: Vec<u32> = ver.split(['.', '-', '+']).take(3).map(|p| p.parse().unwrap_or(0)).collect();
         let commas = format!("{},{},{},0", nums.first().unwrap_or(&0), nums.get(1).unwrap_or(&0), nums.get(2).unwrap_or(&0));
+        let out_resources = out.join("resources");
         let out_assets = out.join("assets");
+        let _ = std::fs::create_dir_all(&out_resources);
         let _ = std::fs::create_dir_all(&out_assets);
-        let _ = std::fs::copy(dir.join("assets/rustyfiles.ico"), out_assets.join("rustyfiles.ico"));
+        let crate_ico = dir.join("resources/crate.ico");
+        let fallback_ico = dir.join("assets/rustyfiles.ico");
+        if crate_ico.exists() {
+            let _ = std::fs::copy(&crate_ico, out_resources.join("crate.ico"));
+        } else {
+            let _ = std::fs::copy(&fallback_ico, out_resources.join("crate.ico"));
+        }
         let _ = std::fs::copy(dir.join("assets/directlook.ico"), out_assets.join("directlook.ico"));
         for (rc, bin) in [("crate.rc", "crate"), ("directlook.rc", "directlook")] {
             let text = std::fs::read_to_string(dir.join(rc)).expect("read .rc")

@@ -1,9 +1,16 @@
 /target
 /dist
+/dist-android
 *.exe
 *.msi
 *.msix
 *.pdb
+*.apk
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/
+android/app/src/main/java/uniffi/
 /.claude/
 .superpowers/
 /notes/
