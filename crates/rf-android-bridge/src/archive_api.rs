@@ -9,7 +9,7 @@ pub fn archive_is_supported(path: String) -> bool {
 
 #[uniffi::export]
 pub fn archive_is_editable(path: String) -> bool {
-    rf_archive::edit::is_editable(Path::new(&path))
+    rf_archive::is_editable(Path::new(&path))
 }
 
 #[uniffi::export]
@@ -104,7 +104,7 @@ pub fn archive_add(
     let mut prog = |p: rf_archive::Progress| {
         cb.on_progress(p.done_bytes, p.total_bytes, p.current);
     };
-    rf_archive::edit::add(Path::new(&archive_path), &sources, &inner_dir, &opts, &mut prog, &|| false)?;
+    rf_archive::add(Path::new(&archive_path), &sources, &inner_dir, &opts, &mut prog, &|| false)?;
     Ok(())
 }
 
@@ -122,6 +122,6 @@ pub fn archive_delete(
     let mut prog = |p: rf_archive::Progress| {
         cb.on_progress(p.done_bytes, p.total_bytes, p.current);
     };
-    rf_archive::edit::delete(Path::new(&archive_path), &inner_paths, &opts, &mut prog, &|| false)?;
+    rf_archive::delete(Path::new(&archive_path), &inner_paths, &opts, &mut prog, &|| false)?;
     Ok(())
 }
