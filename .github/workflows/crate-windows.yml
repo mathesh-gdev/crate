@@ -5,9 +5,27 @@ on:
     branches:
       - main
       - dev
+    paths:
+      - 'crates/**'
+      - 'themes/**'
+      - 'assets/**'
+      - 'packaging/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/crate-windows.yml'
+      - '!crates/rf-android-bridge/**'
   pull_request:
     branches:
       - main
+    paths:
+      - 'crates/**'
+      - 'themes/**'
+      - 'assets/**'
+      - 'packaging/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/crate-windows.yml'
+      - '!crates/rf-android-bridge/**'
   workflow_dispatch:
 
 jobs:
@@ -19,6 +37,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Generate Crate .ico and MSIX assets
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          $script = "import os; from PIL import Image; img = Image.open('assets/branding/crate-logo.png').convert('RGBA'); os.makedirs('crates/rf-app/resources', exist_ok=True); img.save('crates/rf-app/resources/crate.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(256,256)]); os.makedirs('packaging/msix/Assets', exist_ok=True); [img.resize(s, Image.Resampling.LANCZOS).save(f'packaging/msix/Assets/{n}', format='PNG') for n, s in [('Square44x44Logo.png',(44,44)),('Square150x150Logo.png',(150,150)),('StoreLogo.png',(50,50))]]; wide = Image.new('RGBA', (310, 150), (24, 24, 27, 0)); badge = img.resize((120, 120), Image.Resampling.LANCZOS); wide.paste(badge, (95, 15), badge); wide.save('packaging/msix/Assets/Wide310x150Logo.png', format='PNG')"
+          python -c $script
+
       - name: Install Rust toolchain (stable)
         uses: dtolnay/rust-toolchain@stable
 
@@ -26,7 +51,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: crate-win-x64
-          cache-on-failure: true
+          cache-on-failure: "true"
 
       - name: Select build profile
         id: profile
@@ -40,11 +65,8 @@ jobs:
             "out_dir=target/fast" | Out-File -Append $env:GITHUB_OUTPUT
           }
 
-      - name: Check workspace
-        run: cargo check --workspace
-
       - name: Run workspace library tests
-        run: cargo test --workspace --lib --no-fail-fast
+        run: cargo test --profile fast --workspace --exclude rf-android-bridge --lib --no-fail-fast
 
       - name: Build Crate executable
         run: cargo build ${{ steps.profile.outputs.cargo_args }} -p rf-app

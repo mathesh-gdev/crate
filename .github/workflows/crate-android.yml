@@ -1,0 +1,98 @@
+name: Crate Android CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'android/**'
+      - 'crates/rf-android-bridge/**'
+      - 'crates/rf-archive/**'
+      - 'crates/rf-nearby/**'
+      - 'crates/rf-download/**'
+      - '.github/workflows/crate-android.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'crates/rf-android-bridge/**'
+      - 'crates/rf-archive/**'
+      - 'crates/rf-nearby/**'
+      - 'crates/rf-download/**'
+      - '.github/workflows/crate-android.yml'
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Crate APK (arm64-v8a)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: crate-android-arm64
+          cache-on-failure: "true"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build Rust UniFFI shared library (arm64-v8a)
+        shell: bash
+        run: |
+          if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_NDK_LATEST_HOME:-}" ]; then
+            export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          fi
+          mkdir -p android/app/src/main/jniLibs
+          cargo ndk -t arm64-v8a -p 26 -o android/app/src/main/jniLibs build --release -p rf-android-bridge --lib
+
+      - name: Generate Kotlin UniFFI bindings
+        shell: bash
+        run: |
+          cargo run -p rf-android-bridge --features bindgen --bin uniffi-bindgen -- generate \
+            --library android/app/src/main/jniLibs/arm64-v8a/librf_android_bridge.so \
+            --language kotlin \
+            --out-dir android/app/src/main/java
+
+      - name: Bootstrap Gradle Wrapper & Assemble Debug APK
+        shell: bash
+        run: |
+          cd android
+          gradle wrapper --gradle-version 8.11.1
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage APK artifact
+        shell: bash
+        run: |
+          mkdir -p dist-android
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-android/Crate-Android.apk
+
+      - name: Upload Crate-Android-arm64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crate-Android-arm64
+          path: dist-android/Crate-Android.apk
+          retention-days: 7
+          if-no-files-found: error
