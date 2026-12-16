@@ -1,0 +1,22 @@
+[package]
+name = "rf-download"
+description = "Adaptive multi-stream HTTP download accelerator with .cratepart segment resume and SHA-256/BLAKE3 verification."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+futures.workspace = true
+sha2.workspace = true
+blake3 = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "fs", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+
+[dev-dependencies]
+tempfile = "3"
