@@ -1412,6 +1412,14 @@ impl DirSize {
     fn bytes(s: rf_win::foldersize::FolderSize, on_disk: bool) -> u64 {
         if on_disk { s.allocated.unwrap_or(s.bytes) } else { s.bytes }
     }
+
+    fn raw_bytes(self, on_disk: bool) -> Option<u64> {
+        match self {
+            DirSize::Partial(b) if b > 0 => Some(b),
+            DirSize::Done(s) => Some(Self::bytes(s, on_disk)),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1823,6 +1831,8 @@ pub struct FolderView {
     downloads: Option<Entity<crate::downloads_view::DownloadsView>>,
     /// Git status of the repository containing this folder (if any).
     pub git: Option<Arc<rf_win::git::GitStatus>>,
+    /// Marker for Cargo / Node project roots detected off-thread for path-bar dev pills.
+    pub dev_project: Option<&'static str>,
     /// Last commit per child of the current folder (commit columns), keyed by name.
     git_commits: Option<Arc<std::collections::HashMap<String, rf_win::git::Commit>>>,
     /// Columns view: listings of ancestor / next folders (sorted, filtered).
@@ -1845,6 +1855,7 @@ pub struct FolderView {
     size_queue: Vec<PathBuf>,
     size_batches: Vec<(Arc<rf_win::foldersize::SizeBatch>, Vec<PathBuf>)>,
     size_polling: bool,
+    pub show_size_bars: bool,
     /// Folders whose size was asked for by hand ("Calculate size"): walked on the disk even with Everything's sizes on.
     pub(crate) size_walk_only: std::collections::HashSet<PathBuf>,
     col_scroll: ScrollHandle,
@@ -2242,6 +2253,7 @@ impl FolderView {
             disk_usage: None,
             downloads: None,
             git: None,
+            dev_project: None,
             git_commits: None,
             column_cache: Default::default(),
             column_spec: None,
@@ -2254,6 +2266,7 @@ impl FolderView {
             size_queue: Default::default(),
             size_batches: Default::default(),
             size_polling: false,
+            show_size_bars: false,
             size_walk_only: Default::default(),
             col_scroll: ScrollHandle::new(),
             col_reveal: false,
@@ -2282,10 +2295,10 @@ impl FolderView {
         this
     }
 
-    /// "Bağlantıdan indir…": asks for a link (one on the clipboard is filled in) and downloads it into this folder with HyperDownload.
+    /// Starts an accelerated download dialog prefilled from clipboard if an HTTP(S) URL is present.
     pub fn download_from_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Location::Path(dir) = self.location().clone() else { return };
-        crate::hyperdownload::ask_link(dir, window, cx);
+        crate::downloader::ask_url_dialog(dir, window, cx);
     }
 
     pub fn location(&self) -> &Location {
@@ -2995,23 +3008,37 @@ impl FolderView {
         self.git_last = Some(Instant::now());
         let Some(dir) = self.location().path().map(|p| p.to_path_buf()).filter(|_| !self.is_search() && cx.global::<crate::settings::Settings>().git_integration) else {
             self.git = None;
+            self.dev_project = None;
             return;
         };
         let commits = self.commit_cols_on(cx);
-        let d = dir.clone();
-        let work = cx.background_spawn(async move {
-            let root = rf_win::git::repo_root(&d)?;
+        let d_git = dir.clone();
+        let git_work = cx.background_spawn(async move {
+            let root = rf_win::git::repo_root(&d_git)?;
             let status = match RunningScan::join(&root) {
                 Ok(scan) => scan.finish(rf_win::git::status(&root).ok().map(Arc::new)),
                 Err(wait) => wait.await.ok().flatten(),
             };
             Some((status?, root))
         });
+        let d_marker = dir.clone();
+        let marker_work = cx.background_spawn(async move {
+            for anc in d_marker.ancestors().take(6) {
+                if anc.join("Cargo.toml").is_file() {
+                    return Some("Cargo");
+                }
+                if anc.join("package.json").is_file() {
+                    return Some("Node");
+                }
+            }
+            None
+        });
         self._git_task = Some(cx.spawn(async move |this, cx| {
-            let got = work.await;
+            let (got, marker) = futures::join!(git_work, marker_work);
             let Ok(Some(log)) = this.update(cx, |v, cx| {
                 let (st, root) = got.map_or((None, None), |(s, r)| (Some(s), Some(r)));
                 v.git = st.clone();
+                v.dev_project = marker;
                 cx.notify();
                 // the status shows first; the commit columns follow from a slower `git log`
                 let (st, root) = (st?, root?);
@@ -7620,6 +7647,17 @@ impl FolderView {
         }
     }
 
+    pub fn toggle_size_bars(&mut self, cx: &mut Context<Self>) {
+        self.show_size_bars = !self.show_size_bars;
+        if self.show_size_bars && !self.location().path().is_some_and(crate::archive_view::is_browsable_path) {
+            let dirs: Vec<PathBuf> = (0..self.entries.len()).filter(|&i| self.entries[i].is_dir()).filter_map(|i| self.path_of(i as u32)).collect();
+            for d in dirs {
+                self.folder_size(d, cx);
+            }
+        }
+        cx.notify();
+    }
+
     /// Whether folder sizes are measured in this listing: the setting, and on a network drive the setting for those too. Whether the
     /// place is on the network is asked once per place (`net_place`).
     pub(crate) fn folder_sizes_here(&self, cx: &App) -> bool {
@@ -9204,8 +9242,19 @@ impl FolderView {
         let heat_now = (prefs.heatmap && !heat_column(prefs)).then(now_ms);
         // folders inside an archive have no size of their own to measure
         let measurable = !self.location().path().is_some_and(crate::archive_view::is_browsable_path);
-        let folder_sizes = self.folder_sizes_here(cx) || prefs.folder_sizes_everything;
+        let size_bars_on = self.show_size_bars && measurable;
+        let folder_sizes = self.show_size_bars || self.folder_sizes_here(cx) || prefs.folder_sizes_everything;
         let on_disk = prefs.folder_size_on_disk;
+        let max_dir_bytes: u64 = if size_bars_on {
+            self.visible
+                .iter()
+                .filter_map(|&ei| self.entries.get(ei as usize).filter(|e| e.is_dir()).and_then(|_| self.path_of(ei)))
+                .filter_map(|p| self.folder_sizes.get(&p).and_then(|s| s.raw_bytes(on_disk)))
+                .max()
+                .unwrap_or(0)
+        } else {
+            0
+        };
         let vis = self.visible_cols(cx);
         let show_date = vis.modified;
         let age_now = vis.modified_age.then(now_ms);
@@ -9283,6 +9332,14 @@ impl FolderView {
                     self.folder_sizes.get(&p).and_then(|s| s.shown(on_disk))
                 }
             });
+            let dir_bar_frac: Option<f32> = if size_bars_on && max_dir_bytes > 0 {
+                dir_path
+                    .as_ref()
+                    .and_then(|p| self.folder_sizes.get(p).and_then(|s| s.raw_bytes(on_disk)))
+                    .map(|b| (b as f64 / max_dir_bytes as f64).clamp(0.02, 1.0) as f32)
+            } else {
+                None
+            };
             let calc_link = dir_path.filter(|_| dir_size.is_none());
             let e = &self.entries[ei as usize];
             let selected = self.selected.contains(&ei);
@@ -9523,6 +9580,9 @@ impl FolderView {
                 .items_center()
                 .text_size(list_text)
                 .relative()
+                .when_some(dir_bar_frac, |d, frac| {
+                    d.child(div().absolute().top_0().bottom_0().left_0().w(relative(frac)).rounded(theme::RADIUS_SM).bg(p.accent.opacity(0.11)))
+                })
                 .when(!names_only && hand, |d| d.cursor_pointer())
                 .when(selected, |d| d.bg(p.selection).child(theme::selection_pill_joined(&p, sel_above, sel_below)))
                 // Settings → "Alternating row colors": by the visible index, which counts the rows as they are drawn (folded groups'
@@ -12502,6 +12562,37 @@ impl Render for FolderView {
             .on_action(cx.listener(|this, _: &NewFolder, window, cx| this.create_new(true, window, cx)))
             .on_action(cx.listener(|this, _: &NewTextFile, window, cx| this.create_new(false, window, cx)))
             .on_action(cx.listener(|this, _: &DownloadFromLink, window, cx| this.download_from_link(window, cx)))
+            .on_action(cx.listener(|this, _: &BulkRename, _, cx| {
+                let paths = this.selection_paths();
+                if crate::bulk_rename::can_bulk_rename(&paths) {
+                    cx.emit(FolderEvent::BulkRename(paths));
+                }
+            }))
+            .on_action(cx.listener(|this, _: &CheckLocks, window, cx| {
+                crate::powertoys_ui::open_locksmith(this.selection_paths(), true, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ResizeConvert, window, cx| {
+                crate::powertoys_ui::open_resize_convert(this.selection_paths(), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ExtractImageText, _, cx| {
+                let Some(path) = this.selection_paths().into_iter().find(|p| rf_convert::is_picture(&rf_convert::ext_of(p))) else { return };
+                cx.spawn(async move |_, cx| {
+                    let res = cx
+                        .background_spawn(async move {
+                            let bytes = std::fs::read(&path)?;
+                            Ok::<_, anyhow::Error>(rf_win::ocr::recognize_encoded(&bytes)?.all())
+                        })
+                        .await;
+                    let _ = cx.update(|cx| {
+                        if let Ok(txt) = res
+                            && !txt.trim().is_empty()
+                        {
+                            cx.write_to_clipboard(ClipboardItem::new_string(txt));
+                        }
+                    });
+                })
+                .detach();
+            }))
             .on_action(cx.listener(|this, _: &CopyPath, _, cx| this.copy_path(cx)))
             .on_action(cx.listener(|this, _: &CopyPathQuoted, _, cx| this.copy_path_with(true, cx)))
             .on_action(cx.listener(|this, _: &CopyName, _, cx| this.copy_names(false, cx)))

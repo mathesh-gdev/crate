@@ -553,11 +553,12 @@ impl FolderView {
         // The commands seldom needed come with Shift held (Shift+right-click, Shift+F10), as Explorer's extended commands do, or always
         // with Settings › General › "Always show every command" (the full menus are long).
         let full = shift_down() || cx.global::<crate::settings::Settings>().menu_show_all;
+        if !in_archive && !items.is_empty() {
+            let held = items.to_vec();
+            v.push(Item::action("Check Locks…", icon(L::Lock), move |w, cx| crate::powertoys_ui::open_locksmith(held.clone(), true, w, cx)));
+        }
         if full && !in_archive {
             v.push(Item::action(t!("Çoğalt"), icon(L::CopyPlus), act(me, |v, _, cx| v.duplicate_selected(cx))).hint(crate::keymap_editor::menu_keys("Ctrl+Alt+D", cx)));
-            // which programs hold these open (the reason a delete or a move says another program uses a file)
-            let held = items.to_vec();
-            v.push(Item::action(t!("Kullanan programlar"), icon(L::Lock), act(me, move |v, w, cx| v.show_lockers(held.clone(), w, cx))));
             // past the Recycle Bin, as Shift+Delete (issue 458: it was only the shortcut)
             v.push(Item::action(t!("Kalıcı olarak sil"), icon(L::TrashOff), act(me, |v, w, cx| v.delete_selected(true, w, cx))).hint(crate::keymap_editor::menu_keys("Shift+Del", cx)));
         }
@@ -756,6 +757,10 @@ impl FolderView {
         if mp.convert && !in_archive && let Some(rows) = convert_rows(items) {
             v.push(Item::sub(t!("Dönüştür"), icon(L::Replace), rows));
         }
+        let pic_items: Vec<PathBuf> = items.iter().filter(|p| rf_convert::is_picture(&rf_convert::ext_of(p))).cloned().collect();
+        if !in_archive && !pic_items.is_empty() {
+            v.push(Item::action("Resize / Convert…", icon(L::Image), move |w, cx| crate::powertoys_ui::open_resize_convert(pic_items.clone(), w, cx)));
+        }
         // a .torrent file, with HyperDownload installed: downloaded next to it
         if items.len() == 1
             && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
@@ -942,8 +947,7 @@ impl FolderView {
         if !in_archive {
             v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
         }
-        // HyperDownload installed: a link downloaded into this folder (it was only in the command palette)
-        if !in_archive && !rf_win::ftp::is_remote(dir) && crate::addons::installed(crate::hyperdownload::ID).is_some() {
+        if !in_archive && !rf_win::ftp::is_remote(dir) {
             v.push(Item::action(t!("Bağlantıdan indir…"), icon(L::Download), act(me, |v, w, cx| v.download_from_link(w, cx))));
         }
         let d = dir.to_path_buf();
@@ -956,6 +960,10 @@ impl FolderView {
             v.push(Item::action(t!("Disk kullanımını göster"), icon(L::ChartPie), act(me, move |_, _, cx| {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
             })));
+            let d_cache = dir.to_path_buf();
+            v.push(Item::action("Scan Build Caches…", icon(L::HardDrive), move |w, cx| {
+                crate::powertoys_ui::open_build_cache(d_cache.clone(), w, cx);
+            }));
         }
         let show_hidden = self.filter.show_hidden;
         if mp.show_hidden {
@@ -1383,8 +1391,30 @@ impl FolderView {
     }
 }
 
+fn custom_template_items(me: &Me) -> Vec<Item> {
+    let tpls = crate::templates::list();
+    let mut out = Vec::new();
+    if !tpls.is_empty() {
+        out.push(Item::Separator);
+        for tpl in tpls {
+            let ic = if tpl.is_dir { icon(L::FolderPlus) } else { icon(L::FilePlus) };
+            let label = tpl.label.clone();
+            out.push(Item::action(label, ic, act(me, move |v, _, cx| v.create_from_template(tpl.clone(), cx))));
+        }
+    }
+    out.push(Item::Separator);
+    out.push(Item::action("Open Templates Folder", icon(L::FolderOpen), |_, _| {
+        if let Some(dir) = crate::templates::ensure_dir() {
+            std::thread::spawn(move || { let _ = rf_win::shell::open(&dir); });
+        }
+    }));
+    out
+}
+
 fn own_new_items(me: &Me) -> Vec<Item> {
-    vec![own_new_folder(me), own_new_text(me)]
+    let mut items = vec![own_new_folder(me), own_new_text(me)];
+    items.extend(custom_template_items(me));
+    items
 }
 
 fn own_new_folder(me: &Me) -> Item {
@@ -2782,6 +2812,7 @@ fn split_shell_items(me: &Me, session: u64, shell: Vec<ShellItem>, background: b
                     None => items.push(own_new_text(me)),
                 }
             }
+            items.extend(custom_template_items(me));
             Pending::Ready(Rc::new(items))
         }
         None => Pending::Failed,

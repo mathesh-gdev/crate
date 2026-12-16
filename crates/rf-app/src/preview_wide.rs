@@ -177,7 +177,16 @@ impl Preview {
                     .border_color(p.border)
                     .text_xs()
                     // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
-                    .when(!md, |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::look::viewers::rtl_markdown::plain_text(&text, window, cx)))
+                    .when(!md, |d| {
+                        let mono = theme::mono_font(cx);
+                        let code_el = crate::syntax_preview::is_code_ext(&e.ext)
+                            .then(|| crate::syntax_preview::highlighted_styled_text(&e.ext, &text, p.dark))
+                            .flatten();
+                        match code_el {
+                            Some(styled) => d.font_family(mono).text_color(p.text).child(styled),
+                            None => d.font_family(mono).text_color(p.text_secondary).child(crate::look::viewers::rtl_markdown::plain_text(&text, window, cx)),
+                        }
+                    })
                     .when(md, |d| d.child(gpui_kit::component::text::TextView::markdown("pv-md", text.clone()).markdown_extensions(crate::look::viewers::rtl_markdown::extensions())))
                     .into_any_element(),
             )

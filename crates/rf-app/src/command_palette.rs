@@ -134,6 +134,14 @@ fn commands() -> Vec<Cmd> {
         cmd!("Birlikte aç…", "", L::AppWindow, OpenWith),
         cmd!("Özellikler", "Alt+Enter", L::Info, Properties),
         cmd!("Sağ tık menüsü", "Shift+F10", L::Menu, ShowContextMenu),
+        cmd!("PowerRename…", "Ctrl+Shift+R", L::PencilLine, BulkRename),
+        cmd!("Check File Locks (Locksmith)…", "", L::Lock, CheckLocks),
+        cmd!("Resize / Convert Images…", "", L::Image, ResizeConvert),
+        cmd!("Scan Build Caches…", "", L::HardDrive, ScanBuildCaches),
+        cmd!("Toggle Folder Size Bars", "", L::ChartPie, ToggleFolderSizeBars),
+        cmd!("Workspaces (Save / Restore)…", "", L::Layers, ManageWorkspaces),
+        cmd!("Extract Image Text (OCR)", "", L::ScanEye, ExtractImageText),
+        cmd!("Open Templates Folder", "", L::FolderPlus, OpenTemplatesFolder),
     ]
 }
 
@@ -155,6 +163,8 @@ pub enum PaletteEvent {
     Navigate(PathBuf),
     /// A tab of the tab search: an open one to switch to, or a closed one to open again (`TabEntry::id`).
     Tab { closed: bool, id: usize },
+    RestoreWorkspace(crate::workspaces_store::WorkspacePreset),
+    ApplyTemplate(crate::templates::TemplateItem),
 }
 
 /// One tab the tab search lists.
@@ -189,6 +199,8 @@ enum Row {
     Folder(PathBuf),
     /// An index into `tabs`.
     Tab(usize),
+    Workspace(usize),
+    Template(usize),
 }
 
 /// How many rows are listed under the typed path's row. The tab search lists every tab and shows this many at a time, the rest
@@ -206,6 +218,8 @@ pub struct CommandPalette {
     cmds: Vec<Cmd>,
     folders: Vec<crate::folder_history::Visit>,
     tabs: Vec<TabEntry>,
+    workspaces: Vec<crate::workspaces_store::WorkspacePreset>,
+    templates: Vec<crate::templates::TemplateItem>,
     /// What matches the query, best first (plus an optional path row at the top).
     filtered: Vec<Row>,
     path: Option<PathBuf>,
@@ -330,7 +344,9 @@ impl CommandPalette {
         });
         input.update(cx, |s, cx| s.focus(window, cx));
         let cmds = if matches!(mode, PaletteMode::Folders | PaletteMode::Tabs) { Vec::new() } else { offered(commands(), terminal) };
-        let mut this = Self { input, mode, cmds, folders, tabs, filtered: Vec::new(), path: None, selected: 0, scroll: ScrollHandle::new(), _sub: sub };
+        let workspaces = if matches!(mode, PaletteMode::Commands { .. }) { crate::workspaces_store::load_all() } else { Vec::new() };
+        let templates = if matches!(mode, PaletteMode::Commands { .. }) { crate::templates::list() } else { Vec::new() };
+        let mut this = Self { input, mode, cmds, folders, tabs, workspaces, templates, filtered: Vec::new(), path: None, selected: 0, scroll: ScrollHandle::new(), _sub: sub };
         this.refilter(cx);
         this
     }
@@ -339,7 +355,25 @@ impl CommandPalette {
         let raw = self.input.read(cx).value().to_string();
         // (the tab search takes no typed path)
         self.path = as_path(&raw).filter(|_| self.mode != PaletteMode::Tabs).map(|_| PathBuf::from(raw.trim().trim_matches('"')));
-        self.filtered = if self.mode == PaletteMode::Tabs { filter_tabs(&self.tabs, &raw.trim().to_lowercase()) } else { filter(self.mode, &self.cmds, &self.folders, &raw) };
+        self.filtered = if self.mode == PaletteMode::Tabs {
+            filter_tabs(&self.tabs, &raw.trim().to_lowercase())
+        } else {
+            let mut rows = filter(self.mode, &self.cmds, &self.folders, &raw);
+            let q = raw.trim().to_lowercase();
+            if !q.is_empty() && matches!(self.mode, PaletteMode::Commands { .. }) {
+                for (i, w) in self.workspaces.iter().enumerate() {
+                    if score(&w.name, &q).is_some() {
+                        rows.push(Row::Workspace(i));
+                    }
+                }
+                for (i, tpl) in self.templates.iter().enumerate() {
+                    if score(&tpl.label, &q).is_some() {
+                        rows.push(Row::Template(i));
+                    }
+                }
+            }
+            rows
+        };
         self.selected = 0;
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
@@ -366,6 +400,8 @@ impl CommandPalette {
                 let t = &self.tabs[*ti];
                 cx.emit(PaletteEvent::Tab { closed: t.closed, id: t.id })
             }
+            Some(Row::Workspace(wi)) => cx.emit(PaletteEvent::RestoreWorkspace(self.workspaces[*wi].clone())),
+            Some(Row::Template(ti)) => cx.emit(PaletteEvent::ApplyTemplate(self.templates[*ti].clone())),
             None => {}
         }
     }
@@ -440,6 +476,14 @@ impl Render for CommandPalette {
                     let t = &self.tabs[ti];
                     let detail = if t.closed { format!("{} · {}", crate::t!("Kapatıldı"), t.detail) } else { t.detail.clone() };
                     (if t.closed { L::RotateCcw } else { L::PanelTop }, t.label.clone(), detail.into())
+                }
+                Row::Workspace(wi) => {
+                    let w = &self.workspaces[wi];
+                    (L::Layers, format!("Workspace: {}", w.name), format!("{} tab(s)", w.tabs.len()).into())
+                }
+                Row::Template(ti) => {
+                    let tpl = &self.templates[ti];
+                    (if tpl.is_dir { L::FolderPlus } else { L::FilePlus }, format!("New from template: {}", tpl.label), "Template".into())
                 }
             };
             list = list.child(self.row(ix, icon, label, keys, &p, cx));

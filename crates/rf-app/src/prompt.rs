@@ -150,6 +150,18 @@ pub fn show_with(
     show_inner(title, message, input, false, choices, Vec::new(), buttons, None, None, None, None, window, cx)
 }
 
+pub fn show_input_with_checks(
+    title: impl Into<SharedString>,
+    message: Option<String>,
+    input: (String, String),
+    checks: Vec<Check>,
+    buttons: Vec<Button>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    show_inner(title, message, Some(input), false, Vec::new(), checks, buttons, None, None, None, None, window, cx)
+}
+
 /// `show_with` plus check boxes under the option rows and a side button left of the buttons (a conversion dialog's "keep these as
 /// the defaults" and "reset the defaults").
 #[allow(clippy::too_many_arguments)]

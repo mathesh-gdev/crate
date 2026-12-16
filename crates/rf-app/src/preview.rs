@@ -107,6 +107,8 @@ pub struct Preview {
     /// Their diff, shown in place of one file's preview once "Karşılaştır" is pressed. It is never made unasked: two files that
     /// have nothing to do with each other would fill the pane with red and green. It goes when the selection changes.
     diff: Option<((PathBuf, PathBuf), Entity<crate::look::viewers::compare::CompareView>)>,
+    ocr_result: Option<(PathBuf, String)>,
+    ocr_busy: bool,
 }
 
 /// How long the previous thumbnail may stand in for one that is still loading.
@@ -263,6 +265,8 @@ impl Preview {
             ts_video: None,
             pair: None,
             diff: None,
+            ocr_result: None,
+            ocr_busy: false,
         }
     }
 
@@ -362,7 +366,16 @@ impl Preview {
                 .text_sm()
                 // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                 .when(is_table(&e), |d| d.child(table_preview("ql-table", &text, &e.ext, &p)))
-                .when(!is_markdown(&e) && !is_table(&e), |d| d.font_family("Cascadia Mono").child(crate::look::viewers::rtl_markdown::plain_text(&text, window, cx)))
+                .when(!is_markdown(&e) && !is_table(&e), |d| {
+                    let mono = theme::mono_font(cx);
+                    let code_el = crate::syntax_preview::is_code_ext(&e.ext)
+                        .then(|| crate::syntax_preview::highlighted_styled_text(&e.ext, &text, p.dark))
+                        .flatten();
+                    match code_el {
+                        Some(styled) => d.font_family(mono).child(styled),
+                        None => d.font_family(mono).child(crate::look::viewers::rtl_markdown::plain_text(&text, window, cx)),
+                    }
+                })
                 .when(is_markdown(&e), |d| d.child(gpui_kit::component::text::TextView::markdown("ql-md", text.clone()).markdown_extensions(crate::look::viewers::rtl_markdown::extensions())))
                 .into_any_element()
         } else {
@@ -946,6 +959,8 @@ impl Preview {
         self.ts_video = None;
         self.media = None;
         self._media_task = None;
+        self.ocr_result = None;
+        self.ocr_busy = false;
         self.extra = None;
         self._extra_task = None;
         // (an extraction still running for the previous target stops)
@@ -1082,6 +1097,35 @@ impl Preview {
 }
 
 impl Preview {
+    pub fn extract_ocr_for(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.ocr_busy = true;
+        self.ocr_result = None;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let p2 = path.clone();
+            let res = cx
+                .background_spawn(async move {
+                    let bytes = std::fs::read(&p2)?;
+                    let txt = rf_win::ocr::recognize_encoded(&bytes)?.all();
+                    Ok::<_, anyhow::Error>(txt)
+                })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                v.ocr_busy = false;
+                match res {
+                    Ok(txt) if !txt.trim().is_empty() => {
+                        cx.write_to_clipboard(ClipboardItem::new_string(txt.clone()));
+                        v.ocr_result = Some((path, txt));
+                    }
+                    Ok(_) => v.ocr_result = Some((path, "No text detected in image.".into())),
+                    Err(e) => v.ocr_result = Some((path, format!("OCR unavailable: {e}"))),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// Walks `path` for the pane's folder size, on a background thread (the shared size cache); a newer target stops it.
     fn start_folder_size(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1422,8 +1466,57 @@ impl Preview {
         };
         // a text file whose text is shown: no big type icon above it, the text takes the room (issue 800)
         let text_only = !playable && !icons::has_thumbnail(&e) && self.text.as_ref().is_some_and(|(tp, _)| *tp == path);
+        let is_image_preview = matches!(cat, Category::Image) && !e.is_dir();
+        let ocr_path = path.clone();
+        let ocr_shown = self.ocr_result.as_ref().filter(|(p, _)| *p == path).map(|(_, s)| s.clone());
         col = col
             .when(!text_only, |c| c.child(visual_box))
+            .when(is_image_preview, |c| {
+                let busy = self.ocr_busy;
+                c.child(
+                    v_flex()
+                        .w_full()
+                        .gap_1p5()
+                        .child(
+                            h_flex()
+                                .id("pv-ocr-btn")
+                                .h(px(28.))
+                                .px_2p5()
+                                .gap_1p5()
+                                .items_center()
+                                .justify_center()
+                                .rounded(theme::RADIUS_SM)
+                                .bg(p.hover)
+                                .border_1()
+                                .border_color(p.border)
+                                .text_xs()
+                                .text_color(p.text)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(p.pressed))
+                                .child(Icon::new(L::ScanEye).size(px(13.)).text_color(p.accent))
+                                .child(if busy { "Extracting text…" } else { "Extract Text (OCR & Copy)" })
+                                .when(!busy, |d| {
+                                    d.on_click(cx.listener(move |this, _, _, cx| this.extract_ocr_for(ocr_path.clone(), cx)))
+                                }),
+                        )
+                        .when_some(ocr_shown, |d, txt| {
+                            d.child(
+                                div()
+                                    .w_full()
+                                    .max_h(px(120.))
+                                    .overflow_y_scroll()
+                                    .p_2()
+                                    .rounded(theme::RADIUS_SM)
+                                    .bg(p.tile_bg)
+                                    .border_1()
+                                    .border_color(p.border)
+                                    .text_xs()
+                                    .text_color(p.text_secondary)
+                                    .child(txt),
+                            )
+                        }),
+                )
+            })
             .when(playable, |c| c.child(self.render_player_bar(&p, video, cx)))
             .child(
                 div()
@@ -1449,7 +1542,16 @@ impl Preview {
                         .text_xs()
                         // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                         .when(is_table(&e), |d| d.p_0().child(table_preview("pv-table", text, &e.ext, &p)))
-                        .when(!md && !is_table(&e), |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::look::viewers::rtl_markdown::plain_text(text, window, cx)))
+                        .when(!md && !is_table(&e), |d| {
+                            let mono = theme::mono_font(cx);
+                            let code_el = crate::syntax_preview::is_code_ext(&e.ext)
+                                .then(|| crate::syntax_preview::highlighted_styled_text(&e.ext, text, p.dark))
+                                .flatten();
+                            match code_el {
+                                Some(styled) => d.font_family(mono).text_color(p.text).child(styled),
+                                None => d.font_family(mono).text_color(p.text_secondary).child(crate::look::viewers::rtl_markdown::plain_text(text, window, cx)),
+                            }
+                        })
                         .when(md, |d| d.child(gpui_kit::component::text::TextView::markdown("pv-md", text.clone()).markdown_extensions(crate::look::viewers::rtl_markdown::extensions()))),
                 );
             }

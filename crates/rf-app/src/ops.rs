@@ -721,7 +721,12 @@ impl FolderView {
                 });
                 let Ok(Some(made)) = crx.await else { return };
                 let _ = cx.update(|cx| {
-                    // a link on the clipboard, with HyperDownload installed: offered for download into this folder
+                    if let Pasted::Text(text) = &made
+                        && crate::downloader::is_http_url(text.trim())
+                    {
+                        crate::downloader::start_download(text.trim().to_string(), dir.clone(), false, None, cx);
+                        return;
+                    }
                     if let Pasted::Text(text) = &made
                         && crate::hyperdownload::is_link(text.trim())
                         && crate::addons::installed(crate::hyperdownload::ID).is_some()
@@ -1044,6 +1049,27 @@ impl FolderView {
                     });
                 }
                 // (issue 1858: a failure said nothing at all, so the click looked dead)
+                Err(e) => tell_new_item_failed(e, cx),
+            }
+        })
+        .detach();
+    }
+
+    pub fn create_from_template(&mut self, tpl: crate::templates::TemplateItem, cx: &mut Context<Self>) {
+        if self.shell_read_only(cx) {
+            return;
+        }
+        let Some(dir) = self.current_dir() else { return };
+        if rf_win::ftp::is_remote(&dir) || crate::archive_view::split(&dir).is_some() {
+            return;
+        }
+        let task = cx.background_spawn(async move { crate::templates::apply_template(&tpl, &dir) });
+        cx.spawn(async move |this, cx| {
+            match task.await {
+                Ok(path) => {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                    let _ = this.update(cx, |v, cx| v.expect_new_item(name, cx));
+                }
                 Err(e) => tell_new_item_failed(e, cx),
             }
         })

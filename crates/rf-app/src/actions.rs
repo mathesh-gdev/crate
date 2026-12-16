@@ -141,6 +141,15 @@ gpui_kit::actions!(
         SortSizeLargestFirst,
         SortSizeSmallestFirst,
         ToggleFilter,
+        BulkRename,
+        CheckLocks,
+        ResizeConvert,
+        ScanBuildCaches,
+        ToggleFolderSizeBars,
+        SaveWorkspace,
+        ManageWorkspaces,
+        ExtractImageText,
+        OpenTemplatesFolder,
     ]
 );
 
@@ -398,8 +407,10 @@ fn bind(cx: &mut App) {
         KeyBinding::new("shift-f2", ComparePanes, None),
         KeyBinding::new("f6", SwitchPane, None),
         KeyBinding::new("ctrl-shift-p", ToggleCommandPalette, None),
+        KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
         KeyBinding::new("ctrl-alt-shift-r", RestartApp, None),
         KeyBinding::new("f1", ToggleCommandPalette, None),
+        KeyBinding::new("ctrl-shift-r", BulkRename, f),
         KeyBinding::new("ctrl-p", SearchFolderHistory, None),
         KeyBinding::new("ctrl-shift-a", SearchTabs, None),
         KeyBinding::new("ctrl-g", QuickJump, None),
@@ -441,6 +452,9 @@ fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-h", ToggleHidden, None),
         KeyBinding::new("ctrl-shift-`", OpenTerminal, None),
     ]);
+    if let Ok(b) = user_binding("/", Box::new(ToggleFilter), cx) {
+        bind_defaults(cx, [b]);
+    }
     bind_layout_shifted(cx);
 }
 

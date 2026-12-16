@@ -1782,6 +1782,30 @@ pub fn convert_pictures(cx: &mut App, sources: Vec<std::path::PathBuf>, format: 
     }, Some(Box::new(move |_, cx: &mut App| reread(cx))));
 }
 
+pub fn convert_pictures_resized(
+    cx: &mut App,
+    sources: Vec<std::path::PathBuf>,
+    format: rf_convert::PictureFormat,
+    options: rf_convert::PictureOptions,
+    exact_dims: Option<(u32, u32)>,
+) {
+    let title = format!("Converting {} to {}", named(&sources), format.label());
+    let (reread, noted) = reread_after();
+    start_with(cx, title, move |t| {
+        noted.note_made(&sources.iter().filter_map(|p| p.parent().map(|d| d.to_path_buf())).collect::<Vec<_>>());
+        let progress = |done: u32, total: u32, name: &str| (t.on_progress)(total, done, Some(name.to_string()));
+        let outcomes = rf_win::convert::pictures_resized(&sources, format, &options, exact_dims, &t.cancel, &progress);
+        let failed: Vec<(String, String)> = outcomes
+            .iter()
+            .filter_map(|o| o.result.as_ref().err().map(|e| (rf_core::history::display_name(&o.source), format!("{e:#}"))))
+            .collect();
+        match failed.first() {
+            Some((name, why)) => anyhow::bail!("{} image(s) failed. First: {name}: {why}", failed.len()),
+            None => Ok(outcomes.len() == sources.len()),
+        }
+    }, Some(Box::new(move |_, cx: &mut App| reread(cx))));
+}
+
 /// Archives into another archive format, each beside itself (`rf_archive::convert`; the converter's step 1e). One after another in one
 /// Status Center entry; the files that could not be converted are said at the end, as for pictures.
 pub fn convert_archives(cx: &mut App, sources: Vec<std::path::PathBuf>, format: rf_archive::Format) {

@@ -64,6 +64,45 @@ pub fn picture(source: &Path, format: PictureFormat, options: &PictureOptions) -
     Ok(rf_convert::write_new(dir, &name, &bytes)?)
 }
 
+/// Encodes `source` into `format`, optionally resizing its width and height (using Lanczos3 filtering when explicit `exact_dims` are supplied).
+pub fn picture_resized(
+    source: &Path,
+    format: PictureFormat,
+    options: &PictureOptions,
+    exact_dims: Option<(u32, u32)>,
+) -> anyhow::Result<PathBuf> {
+    let Some((target_w, target_h)) = exact_dims.filter(|&(w, h)| w > 0 && h > 0) else {
+        return picture(source, format, options);
+    };
+    crate::shell::ensure_com();
+    let dir = source.parent().ok_or_else(|| anyhow::anyhow!("{} has no folder", source.display()))?;
+    let name = rf_convert::target_name(source, format.ext());
+    let exif = exif_for(source, format, options);
+    let ext = rf_convert::ext_of(source);
+    let decoded = if rf_convert::is_camera_raw(&ext) {
+        crate::look::decode::decode_raw_whole(source)?
+    } else if matches!(ext.as_str(), "svg" | "svgz") {
+        crate::look::decode::decode_svg_whole(source, target_w.max(target_h))?
+    } else {
+        crate::look::decode::decode_whole(source)?
+    };
+    let (frame, _) = decoded.frames.into_iter().next().ok_or_else(|| anyhow::anyhow!("the picture has no frame"))?;
+    let mut rgba = frame.data;
+    for px in rgba.chunks_exact_mut(4) {
+        px.swap(0, 2);
+    }
+    let img_buf = image::RgbaImage::from_raw(frame.width, frame.height, rgba)
+        .ok_or_else(|| anyhow::anyhow!("decoded picture size mismatch"))?;
+    let resized = image::imageops::resize(&img_buf, target_w, target_h, image::imageops::FilterType::Lanczos3);
+    let bytes = rf_convert::encode_picture_with(
+        Picture { width: target_w, height: target_h, rgba: resized.as_raw() },
+        format,
+        options,
+        exif.as_deref(),
+    )?;
+    Ok(rf_convert::write_new(dir, &name, &bytes)?)
+}
+
 /// What became of one file of a batch.
 pub struct Outcome {
     pub source: PathBuf,
@@ -81,6 +120,18 @@ fn workers() -> usize {
 /// order of `sources`; a file that was not begun is not among them.
 pub fn pictures(sources: &[PathBuf], format: PictureFormat, options: &PictureOptions, cancel: &AtomicBool, progress: &(dyn Fn(u32, u32, &str) + Sync)) -> Vec<Outcome> {
     pictures_with(sources, cancel, progress, &|source| picture(source, format, options))
+}
+
+/// Batch-converts and optionally resizes `sources` in parallel using `exact_dims` (or `options.max_side` when `None`).
+pub fn pictures_resized(
+    sources: &[PathBuf],
+    format: PictureFormat,
+    options: &PictureOptions,
+    exact_dims: Option<(u32, u32)>,
+    cancel: &AtomicBool,
+    progress: &(dyn Fn(u32, u32, &str) + Sync),
+) -> Vec<Outcome> {
+    pictures_with(sources, cancel, progress, &|source| picture_resized(source, format, options, exact_dims))
 }
 
 /// Run a picture batch with the caller's choice of how to convert each file.

@@ -86,6 +86,7 @@ impl Viewer for ImageViewer {
         };
         vec![
             item(t!("Panoya kopyala"), |v, _, cx| v.copy(cx)),
+            item("Extract Text (OCR)", |v, _, cx| v.extract_ocr(cx)),
             item(t!("PNG olarak kaydet…"), |v, _, cx| v.save_png(cx)),
             item(t!("Renkleri ters çevir"), |v, _, cx| v.toggle_invert(cx)),
             item(t!("EXIF bilgisi"), |v, _, cx| {
@@ -554,6 +555,40 @@ impl ImageView {
                 }
             });
         }));
+    }
+
+    fn extract_ocr(&mut self, cx: &mut Context<Self>) {
+        if let Some(f) = self.frames.get(self.frame.min(self.frames.len().saturating_sub(1))).cloned()
+            && let Some(bgra) = pixels_of(&f)
+        {
+            cx.spawn(async move |this, cx| {
+                let res = cx.background_spawn(async move { rf_win::ocr::recognize(&bgra).map(|t| t.all()) }).await;
+                let _ = this.update(cx, |_, cx| match res {
+                    Ok(text) if !text.trim().is_empty() => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+                    Ok(_) => log::info!("ocr: no text found"),
+                    Err(e) => log::warn!("ocr: {e}"),
+                });
+            })
+            .detach();
+            return;
+        }
+        let path = self.path.clone();
+        cx.spawn(async move |_, cx| {
+            let res = cx
+                .background_spawn(async move {
+                    let bytes = std::fs::read(&path)?;
+                    Ok::<_, anyhow::Error>(rf_win::ocr::recognize_encoded(&bytes)?.all())
+                })
+                .await;
+            let _ = cx.update(|cx| {
+                if let Ok(text) = res
+                    && !text.trim().is_empty()
+                {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+            });
+        })
+        .detach();
     }
 
     fn png_bytes(&self) -> Option<Vec<u8>> {

@@ -15,6 +15,7 @@ pub mod folder_procs;
 pub mod share;
 pub mod apps_direct;
 pub mod bench;
+pub mod build_cache;
 pub mod cert;
 pub mod clipboard;
 pub mod collate;

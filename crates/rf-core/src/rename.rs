@@ -176,6 +176,9 @@ fn expand_pattern(pattern: &str, n: i64, stem: &str, ext: &str, dates: &Dates) -
         "today" => Some(dates.today.clone()),
         "n" => Some(n.to_string()),
         t if t.starts_with("n:") => t[2..].parse::<usize>().ok().map(|w| format!("{n:0w$}", w = w.min(32))),
+        t if !t.is_empty() && t.starts_with('0') && t.bytes().all(|b| b.is_ascii_digit()) => {
+            Some(format!("{n:0w$}", w = t.len().min(32)))
+        }
         _ => None,
     })
 }
@@ -450,6 +453,9 @@ pub fn fill_tokens(text: &str, n: i64, modified_ms: i64, created_ms: i64) -> Str
         "today" => Some(dates.today.clone()),
         "n" => Some(n.to_string()),
         t if t.starts_with("n:") => t[2..].parse::<usize>().ok().map(|w| format!("{n:0w$}", w = w.min(32))),
+        t if !t.is_empty() && t.starts_with('0') && t.bytes().all(|b| b.is_ascii_digit()) => {
+            Some(format!("{n:0w$}", w = t.len().min(32)))
+        }
         _ => None,
     })
 }
@@ -677,5 +683,20 @@ mod tests {
         assert!(has_shortcut_ext("My.App.appref-ms"));
         assert!(!has_shortcut_ext(".lnk"));
         assert!(!has_shortcut_ext("report.pdf"));
+    }
+
+    #[test]
+    fn shorthand_zero_padded_counter_and_regex_groups() {
+        let items = [RenameItem::new("IMG_2026_12.png", false, 0), RenameItem::new("IMG_2026_13.png", false, 0)];
+        let pat_spec = RenameSpec::new(Mode::Pattern { pattern: "Shot_{001}".into(), start: 1, step: 1 });
+        assert_eq!(compute(&items, &pat_spec), vec![Ok("Shot_001.png".into()), Ok("Shot_002.png".into())]);
+
+        let re_spec = RenameSpec::new(Mode::FindReplace {
+            find: r"IMG_(\d+)_(\d+)".into(),
+            replace: "$2-$1".into(),
+            case_insensitive: true,
+            regex: true,
+        });
+        assert_eq!(compute(&items, &re_spec), vec![Ok("12-2026.png".into()), Ok("13-2026.png".into())]);
     }
 }

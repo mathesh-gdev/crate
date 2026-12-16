@@ -159,7 +159,11 @@ impl Query {
     fn new(query: &str) -> Self {
         let by_ext = crate::namefilter::has_ext_word(query).then(|| crate::namefilter::parse(query));
         let text = by_ext.as_ref().map_or(query, |f| f.name.as_str());
-        let has_regex = text.split(';').any(|p| p.trim_start().get(..3).is_some_and(|q| q.eq_ignore_ascii_case("re:")));
+        let has_regex = text.split(';').any(|p| {
+            let t = p.trim();
+            t.get(..3).is_some_and(|q| q.eq_ignore_ascii_case("re:"))
+                || (t.len() > 2 && t.starts_with('/') && t.ends_with('/'))
+        });
         let cond = |p: &str| match regex_query(p) {
             Some(re) => Cond::Regex(re),
             None if p.contains(['*', '?']) => Cond::Patterns(p.split(';').map(|p| fold_case(p.trim())).filter(|p| !p.is_empty()).collect()),
@@ -365,7 +369,14 @@ pub fn typeahead_row(names: &[impl AsRef<str>], typed: &str, from: usize) -> Opt
 /// The expression is matched against the shown name without case, like the rest of the filter
 /// (and Windows' own search box).
 fn regex_query(text: &str) -> Option<regex::Regex> {
-    let pattern = text.get(..3).filter(|p| p.eq_ignore_ascii_case("re:")).map(|_| text[3..].trim_start())?;
+    let trimmed = text.trim();
+    let pattern = if let Some(rest) = trimmed.get(..3).filter(|p| p.eq_ignore_ascii_case("re:")).map(|_| trimmed[3..].trim_start()) {
+        rest
+    } else if trimmed.len() > 2 && trimmed.starts_with('/') && trimmed.ends_with('/') {
+        &trimmed[1..trimmed.len() - 1]
+    } else {
+        return None;
+    };
     if pattern.is_empty() {
         return None;
     }
@@ -560,6 +571,7 @@ mod regex_filter_tests {
         assert_eq!(kept("*.md;*.txt"), [false, true, true, true]);
         assert_eq!(kept("a;b"), [false, false, false, true]);
         assert_eq!(kept("re:^n;*.pdf"), [true, true, false, false]);
+        assert_eq!(kept("/^n.*\\.(pdf|md)$/"), [true, true, false, false]);
         assert_eq!(kept("*.pdf"), [true, false, false, false]);
         assert_eq!(kept("ext:txt"), [false, false, true, true]);
         assert_eq!(kept("*"), [true, true, true, true]);

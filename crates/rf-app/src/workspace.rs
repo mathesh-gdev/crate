@@ -2695,6 +2695,59 @@ impl Workspace {
         }
     }
 
+    fn open_workspaces_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let tabs: Vec<crate::workspaces_store::SavedPaneTab> = self
+            .tabs
+            .iter()
+            .map(|t| {
+                let left = t.left.read(cx).location().path().map(|p| p.display().to_string()).unwrap_or_else(|| "Home".into());
+                let right = t.right.as_ref().and_then(|r| r.read(cx).location().path()).map(|p| p.display().to_string());
+                crate::workspaces_store::SavedPaneTab {
+                    left,
+                    right,
+                    right_active: t.right_active,
+                    title: t.name.clone(),
+                }
+            })
+            .collect();
+        let active = self.active;
+        let ws = cx.entity().downgrade();
+        let cb: std::rc::Rc<dyn Fn(crate::workspaces_store::WorkspacePreset, &mut Window, &mut App)> =
+            std::rc::Rc::new(move |preset, window, cx| {
+                let _ = ws.update(cx, |this, cx| this.restore_workspace_preset(preset, window, cx));
+            });
+        crate::powertoys_ui::open_workspaces(tabs, active, cb, window, cx);
+    }
+
+    fn restore_workspace_preset(&mut self, preset: crate::workspaces_store::WorkspacePreset, window: &mut Window, cx: &mut Context<Self>) {
+        let mut built = Vec::new();
+        for st in preset.tabs {
+            let loc = parse_location(&st.left).unwrap_or(Location::Home);
+            let left = self.new_view(loc, window, cx);
+            let right = st.right.as_deref().and_then(parse_location).map(|rloc| {
+                let rv = self.new_view(rloc, window, cx);
+                rv.update(cx, |v, _| v.dual = true);
+                left.update(cx, |v, _| v.dual = true);
+                rv
+            });
+            built.push(Tab {
+                left,
+                right,
+                right_active: st.right_active,
+                pinned: false,
+                name: st.title,
+                opener: None,
+            });
+        }
+        if built.is_empty() {
+            built.push(Tab::new(self.new_view(Location::Home, window, cx)));
+        }
+        self.tabs = built;
+        let ix = preset.active.min(self.tabs.len().saturating_sub(1));
+        self.activate(ix, window, cx);
+        cx.notify();
+    }
+
     pub fn open_tab(&mut self, loc: Location, window: &mut Window, cx: &mut Context<Self>) {
         // Settings, the Recycle Bin and HyperDownload's page are one tab per window: a second request goes to the tab that is there
         // (issues 281, 300, 1412). Home is not in this rule: a new tab IS a Home tab.
@@ -3590,6 +3643,13 @@ impl Workspace {
                         let loc = this.closed.remove(*id);
                         this.open_tab(loc, window, cx);
                     }
+                }
+                PaletteEvent::RestoreWorkspace(preset) => {
+                    this.restore_workspace_preset(preset.clone(), window, cx);
+                }
+                PaletteEvent::ApplyTemplate(tpl) => {
+                    let tpl = tpl.clone();
+                    this.with_tab(cx, |v, cx| v.create_from_template(tpl, cx));
                 }
             }
             cx.notify();
@@ -6156,6 +6216,77 @@ impl Workspace {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, window, cx| f(this, window, cx)))
         };
+        let (tab_git, tab_dev, tab_dir) = {
+            let t = self.active_tab().read(cx);
+            (t.git.clone(), t.dev_project, t.location().path().map(Path::to_path_buf))
+        };
+        let dev_pills = (!searching && !self.editing_address)
+            .then_some(tab_dir)
+            .flatten()
+            .filter(|_| tab_git.is_some() || tab_dev.is_some())
+            .map(|dir| {
+                let win_str = dir.display().to_string();
+                let posix_str = win_str.replace('\\', "/");
+                let ide = cx.global::<crate::settings::Settings>().ide_path.clone();
+                let dir_term = dir.clone();
+                let dir_ide = dir.clone();
+                let badge_text = match (&tab_git, tab_dev) {
+                    (Some(g), _) => {
+                        let dirty = g.files.len();
+                        if dirty > 0 {
+                            format!("{} · {}", g.branch, dirty)
+                        } else {
+                            g.branch.clone()
+                        }
+                    }
+                    (None, Some(kind)) => kind.to_string(),
+                    (None, None) => String::new(),
+                };
+                let pill_btn = |id: &'static str, label: &'static str, ic: L| {
+                    h_flex()
+                        .id(id)
+                        .h(px(22.))
+                        .px_1p5()
+                        .gap_1()
+                        .items_center()
+                        .rounded(theme::RADIUS_SM)
+                        .bg(p.hover)
+                        .border_1()
+                        .border_color(p.divider)
+                        .text_xs()
+                        .text_color(p.text_secondary)
+                        .cursor_pointer()
+                        .hover(|s| s.bg(p.pressed).text_color(p.text))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(Icon::new(ic).size(px(11.)).text_color(p.accent))
+                        .child(label)
+                };
+                h_flex()
+                    .flex_shrink_0()
+                    .gap_1()
+                    .items_center()
+                    .when(!badge_text.is_empty(), |d| {
+                        let dirty = tab_git.as_ref().map_or(0, |g| g.files.len());
+                        d.child(
+                            h_flex()
+                                .h(px(22.))
+                                .px_1p5()
+                                .gap_1()
+                                .items_center()
+                                .rounded(theme::RADIUS_SM)
+                                .bg(if dirty > 0 { p.accent.opacity(0.14) } else { p.selection })
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if dirty > 0 { p.accent } else { p.text })
+                                .child(Icon::new(if tab_git.is_some() { L::GitBranch } else { L::Package }).size(px(11.)))
+                                .child(badge_text),
+                        )
+                    })
+                    .child(pill_btn("dev-term", "Terminal", L::SquareTerminal).on_click(move |_, _, _| crate::ctx_menu::open_terminal(dir_term.clone())))
+                    .child(pill_btn("dev-ide", "Editor", L::Code).on_click(move |_, _, _| open_in_ide(dir_ide.clone(), ide.clone())))
+                    .child(pill_btn("dev-win", "Win", L::Copy).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(win_str.clone()))))
+                    .child(pill_btn("dev-posix", "POSIX", L::Link).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(posix_str.clone()))))
+            });
         let omnibar = h_flex()
             .id("omnibar")
             // a press anywhere else (the title bar, the toolbar, the tabs: they take no focus) ends the address's editing, as Explorer's does
@@ -6215,6 +6346,7 @@ impl Workspace {
             .child(div().flex_1().min_w_0().overflow_hidden().child(field))
             .children(suggestions)
             .children(chip)
+            .children(dev_pills)
             .child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.divider))
             // (issue 736: while searching, the globe widens the scope to every indexed drive —
             // the scope a search on Home already has; the chip of a live everywhere-search is the same thing)
@@ -10534,7 +10666,7 @@ impl Render for Workspace {
         }
         // the hosted preview handler is a separate window: hide it whenever something of ours
         // could be under it (pane closed, a dialog or the Status Center open, palette, bulk rename)
-        let overlay_open = crate::prompt::current(window, cx).is_some() || crate::conflict_dialog::current(window, cx).is_some() || self.ops.read(cx).open || self.palette.is_some() || self.quick_jump.is_some() || self.bulk.is_some() || crate::organizer::is_open(window, cx) || crate::prop_chooser::is_open(window, cx) || crate::torrent_choice::is_open(window, cx);
+        let overlay_open = crate::prompt::current(window, cx).is_some() || crate::conflict_dialog::current(window, cx).is_some() || self.ops.read(cx).open || self.palette.is_some() || self.quick_jump.is_some() || self.bulk.is_some() || crate::organizer::is_open(window, cx) || crate::prop_chooser::is_open(window, cx) || crate::powertoys_ui::is_open(window, cx) || crate::torrent_choice::is_open(window, cx);
         let covered = !pane_shown || overlay_open || self.quick_look.is_some();
         self.preview.update(cx, |pv, _| pv.set_occluded(covered));
         // the window the shell engine's questions belong to (issue 187: they opened behind it)
@@ -10890,6 +11022,25 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
                 this.enter_search(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &ScanBuildCaches, window, cx| {
+                if let Some(dir) = this.active_tab().read(cx).location().path().map(Path::to_path_buf) {
+                    crate::powertoys_ui::open_build_cache(dir, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleFolderSizeBars, _, cx| {
+                this.with_tab(cx, |v, cx| v.toggle_size_bars(cx));
+            }))
+            .on_action(cx.listener(|this, _: &SaveWorkspace, window, cx| {
+                this.open_workspaces_modal(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ManageWorkspaces, window, cx| {
+                this.open_workspaces_modal(window, cx);
+            }))
+            .on_action(cx.listener(|_, _: &OpenTemplatesFolder, _, _| {
+                if let Some(dir) = crate::templates::ensure_dir() {
+                    std::thread::spawn(move || { let _ = rf_win::shell::open(&dir); });
+                }
+            }))
             .on_action(cx.listener(|this, _: &OpenTerminal, _, cx| {
                 if let Some(dir) = this.active_tab().read(cx).location().path().map(Path::to_path_buf) {
                     crate::ctx_menu::open_terminal(dir);
@@ -11126,6 +11277,7 @@ impl Render for Workspace {
             .children(crate::fluent_menu::current(window, cx))
             .children(crate::prompt::current(window, cx))
             .children(crate::prop_chooser::overlay(window, cx))
+            .children(crate::powertoys_ui::overlay(window, cx))
             .children(crate::torrent_choice::overlay(window, cx))
             .children(crate::conflict_dialog::current(window, cx))
             .children(crate::organizer::overlay(window, cx))
