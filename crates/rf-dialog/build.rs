@@ -48,4 +48,8 @@ fn version_resource(description: &str, file: &str) {
     // (the DLL only: `compile` also linked it into rustyfiles.exe, which depends on this crate and has a version resource of its own,
     // and the two collided: LNK1123)
     embed_resource::compile_for_cdylib(&path, embed_resource::NONE).manifest_optional().expect("embed the version resource");
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        // COM in-process DLL exports (DllGetClassObject / DllCanUnloadNow) intentionally trigger LNK4104 without PRIVATE.
+        println!("cargo:rustc-cdylib-link-arg=/IGNORE:4104");
+    }
 }

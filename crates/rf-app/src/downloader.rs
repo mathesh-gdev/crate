@@ -44,6 +44,7 @@ fn show_url_dialog(dir: PathBuf, prefill: String, window: &mut Window, cx: &mut 
         note: "ZIP, 7z, RAR, TAR, ISO".into(),
         on: auto_extract.clone(),
     };
+    let dest_label = format!("Save to {}", dir.display());
     let go = Button::new("Download", Kind::Primary, move |typed, _, cx| {
         let url = typed.unwrap_or_default().trim().to_string();
         if !is_http_url(&url) {
@@ -54,7 +55,7 @@ fn show_url_dialog(dir: PathBuf, prefill: String, window: &mut Window, cx: &mut 
     });
     crate::prompt::show_input_with_checks(
         "Accelerated Download",
-        Some(format!("Save to {}", dir.display())),
+        Some(dest_label),
         ("https://example.com/archive.zip".into(), prefill),
         vec![extract_check],
         vec![go, Button::cancel()],
@@ -79,8 +80,7 @@ pub fn start_download(
         cx,
         title,
         move |t: Arc<rf_win::fileops::Tracker>| {
-            let mut completed_outcome = None;
-            loop {
+            let (path, digests) = loop {
                 if t.cancel.load(Ordering::Relaxed) {
                     return Ok(false);
                 }
@@ -148,15 +148,8 @@ pub fn start_download(
                         t.paused.store(true, Ordering::Relaxed);
                         continue;
                     }
-                    DownloadOutcome::Completed { path, digests } => {
-                        completed_outcome = Some((path, digests));
-                        break;
-                    }
+                    DownloadOutcome::Completed { path, digests } => break (path, digests),
                 }
-            }
-
-            let Some((path, digests)) = completed_outcome else {
-                return Ok(false);
             };
             let _op_id = id_for_worker.load(Ordering::Relaxed);
             log::info!(

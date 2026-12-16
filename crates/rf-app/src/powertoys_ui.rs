@@ -11,12 +11,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rf_convert::{Metadata, PictureFormat, PictureOptions};
-use rf_win::build_cache::{BuildCacheEntry, CacheKind};
+use rf_win::build_cache::BuildCacheEntry;
 
 use crate::theme::{self, Palette};
 use crate::workspaces_store::{SavedPaneTab, WorkspacePreset};
@@ -464,6 +463,7 @@ impl Render for PowerToysModal {
                     )
                     .child(
                         v_flex()
+                            .id("pt-lock-scroll")
                             .flex_1()
                             .min_h(px(200.))
                             .max_h(px(320.))
@@ -653,6 +653,7 @@ impl Render for PowerToysModal {
                     )
                     .child(
                         v_flex()
+                            .id("pt-cache-scroll")
                             .flex_1()
                             .min_h(px(220.))
                             .max_h(px(340.))
@@ -731,6 +732,7 @@ impl Render for PowerToysModal {
                     )
                     .child(
                         v_flex()
+                            .id("pt-ws-scroll")
                             .flex_1()
                             .min_h(px(180.))
                             .max_h(px(300.))

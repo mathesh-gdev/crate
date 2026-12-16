@@ -1502,6 +1502,7 @@ impl Preview {
                         .when_some(ocr_shown, |d, txt| {
                             d.child(
                                 div()
+                                    .id("pv-ocr-scroll")
                                     .w_full()
                                     .max_h(px(120.))
                                     .overflow_y_scroll()

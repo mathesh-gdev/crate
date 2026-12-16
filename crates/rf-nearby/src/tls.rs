@@ -15,6 +15,7 @@ use crate::identity::Identity;
 /// The ALPN of the protocol: a peer that does not speak it is turned away in the handshake.
 pub const ALPN: &[u8] = b"rustyfiles-nearby/1";
 
+#[allow(deprecated)] // Intentional: ring avoids CMake/NASM complexity across Windows MSVC and Android NDK builds.
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
