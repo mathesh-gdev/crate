@@ -2261,7 +2261,7 @@ mod tests {
         use crate::theme::Palette;
         // 2 pixels: transparent background (1-bit white), opaque foreground (0-bit black)
         let mask = [0, 0, 0, 0, 0, 0, 0, 255];
-        let to_bgr = |c: Hsla| -> [u8; 3] {
+        let to_bgr = |c: gpui_kit::Hsla| -> [u8; 3] {
             let rgb: gpui_kit::Rgba = c.into();
             let ch = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
             [ch(rgb.b), ch(rgb.g), ch(rgb.r)]
