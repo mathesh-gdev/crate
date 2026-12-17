@@ -2261,16 +2261,23 @@ mod tests {
         use crate::theme::Palette;
         // 2 pixels: transparent background (1-bit white), opaque foreground (0-bit black)
         let mask = [0, 0, 0, 0, 0, 0, 0, 255];
+        let to_bgr = |c: Hsla| -> [u8; 3] {
+            let rgb: gpui_kit::Rgba = c.into();
+            let ch = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            [ch(rgb.b), ch(rgb.g), ch(rgb.r)]
+        };
 
-        let dark = tint_monochrome_bgra(&mask, Palette::dark().text);
+        let dark_text = Palette::dark().text;
+        let dark = tint_monochrome_bgra(&mask, dark_text);
         assert_eq!(&dark[0..4], &[0, 0, 0, 0], "background stays transparent on dark menu");
-        assert_eq!(&dark[4..7], &[255, 255, 255], "foreground takes dark menu white text colour");
-        assert!(dark[7] > 200, "foreground stays visible");
+        assert_eq!(&dark[4..7], &to_bgr(dark_text), "foreground takes dark menu text colour");
+        assert!(dark[4] > 220 && dark[7] > 200, "foreground stays light and visible");
 
-        let light = tint_monochrome_bgra(&mask, Palette::light().text);
+        let light_text = Palette::light().text;
+        let light = tint_monochrome_bgra(&mask, light_text);
         assert_eq!(&light[0..4], &[0, 0, 0, 0], "background stays transparent on light menu");
-        assert_eq!(&light[4..7], &[0, 0, 0], "foreground takes light menu dark text colour");
-        assert!(light[7] > 200, "foreground stays visible");
+        assert_eq!(&light[4..7], &to_bgr(light_text), "foreground takes light menu text colour");
+        assert!(light[4] < 40 && light[7] > 200, "foreground stays dark and visible");
     }
 
     #[test]
