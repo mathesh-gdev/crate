@@ -7889,19 +7889,21 @@ impl Workspace {
         // Accessibility › Visual effects); otherwise the thin one that shows while scrolling, as Explorer's own and our list's (issue
         // 419: it stood there wide whatever that setting said). Not on the rail, which keeps no room for it.
         let classic_bar = explorer_look && !rail && sidebar_scrollable && rf_win::scrollbars::always_shown();
-        let header = |t: &'static str| {
+        let header_mono = (!explorer_look).then(|| theme::mono_font(cx));
+        let (header_divider, header_tertiary) = (p.divider, p.text_tertiary);
+        let header = move |t: &'static str| {
             if rail {
                 let d = div().mx_2().my(px(if extra_compact { 4. } else { 8. })).h(px(1.));
-                return if explorer_look { d.flex_shrink_0().bg(section_divider) } else { d.bg(p.divider) };
+                return if explorer_look { d.flex_shrink_0().bg(section_divider) } else { d.bg(header_divider) };
             }
             let d = div()
                 .px_2()
                 .pt(px(if extra_compact { 4. } else if compact { 8. } else { 12. }))
                 .pb(px(if extra_compact { 2. } else { 4. }))
-                .when(!explorer_look, |d| d.font_family(theme::mono_font(cx)).text_size(px(11.)))
+                .when_some(header_mono.clone(), |d, f| d.font_family(f).text_size(px(11.)))
                 .when(explorer_look, |d| d.text_xs())
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.text_tertiary)
+                .text_color(header_tertiary)
                 .child(if explorer_look { t.to_string() } else { t.to_uppercase() });
             if explorer_look { d.flex_shrink_0() } else { d }
         };
