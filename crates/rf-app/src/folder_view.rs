@@ -8951,13 +8951,16 @@ impl FolderView {
             d
         };
         h_flex()
-            .h(px(if cx.global::<crate::settings::Settings>().windows_file_explorer_theme { 32. } else { 30. }))
+            .h(px(if cx.global::<crate::settings::Settings>().windows_file_explorer_theme { 32. } else { 28. }))
+            .when(!cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| {
+                d.bg(p.titlebar_bg).font_family(theme::mono_font(cx)).text_size(px(11.))
+            })
+            .when(cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| d.text_xs())
             .pl(px(10.))
             .pr(px(10. + self.gutter()))
             .overflow_hidden()
-            .text_xs()
             .border_b_1()
-            .border_color(p.divider)
+            .border_color(if cx.global::<crate::settings::Settings>().windows_file_explorer_theme { p.divider } else { p.border })
             .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ColumnResize>, _, cx| {
                 let Some((ix, sx, sw)) = this.col_drag else { return };
                 let dx = f32::from(e.event.position.x) - sx;
@@ -9709,12 +9712,14 @@ impl FolderView {
                         let cell = h_flex().w(px(cw[AGE_COL])).flex_shrink_0().px_2().items_center().justify_center().overflow_hidden().children(badge);
                         (ColKey::ModifiedAge, cell.into_any_element())
                     }));
+                    let mono_font = (!cx.global::<crate::settings::Settings>().windows_file_explorer_theme).then(|| theme::mono_font(cx));
                     cells.extend(show_date.then(|| (ColKey::Modified, {
                     div()
                         .w(px(cw[0]))
                         .flex_shrink_0()
                         .px_2()
                         .flex()
+                        .when_some(mono_font.clone(), |d, f| d.font_family(f).text_xs())
                         .text_color(p.text_secondary)
                         .whitespace_nowrap()
                         .overflow_hidden()
@@ -9728,6 +9733,7 @@ impl FolderView {
                         .flex_shrink_0()
                         .px_2()
                         .flex()
+                        .when_some(mono_font.clone(), |d, f| d.font_family(f).text_xs())
                         .text_color(p.text_secondary)
                         .whitespace_nowrap()
                         .overflow_hidden()
@@ -9752,7 +9758,15 @@ impl FolderView {
                         .into_any_element(),
                     )));
                     if show_size {
-                    let cell = div().w(px(cw[3])).flex_shrink_0().px_2().flex().justify_end().whitespace_nowrap().overflow_hidden();
+                    let cell = div()
+                        .w(px(cw[3]))
+                        .flex_shrink_0()
+                        .px_2()
+                        .flex()
+                        .justify_end()
+                        .when_some(mono_font, |d, f| d.font_family(f).text_xs())
+                        .whitespace_nowrap()
+                        .overflow_hidden();
                     let cell = match calc_link {
                         // "Boyutu hesapla": measures just this folder (doesn't select the row)
                         Some(dir) => cell.child(
@@ -10451,9 +10465,33 @@ impl FolderView {
                 .border_1()
                 .border_color(p.border)
                 .cursor_pointer()
-                .hover(|s| s.bg(p.tile_hover))
+                .hover(|s| s.bg(p.tile_hover).border_color(p.selection_border))
         };
-        let section = |title: &'static str| div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title);
+        let mono_font = theme::mono_font(cx);
+        let heading_font = theme::heading_font(cx);
+        let vol_count = drives.len();
+        let pin_count = pinned.len();
+        let section_mono = mono_font.clone();
+        let (sec_text, sec_tertiary, sec_divider) = (p.text, p.text_tertiary, p.divider);
+        let section = move |title: &'static str| {
+            if windows_file_explorer_theme {
+                div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(sec_text).child(title).into_any_element()
+            } else {
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .font_family(section_mono.clone())
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(sec_tertiary)
+                            .child(title.to_uppercase()),
+                    )
+                    .child(div().flex_1().h(px(1.)).bg(sec_divider))
+                    .into_any_element()
+            }
+        };
         let freedesktop = matches!(crate::settings::icon_theme(), crate::settings::IconThemePref::Freedesktop);
         let pack = crate::settings::icon_theme_pack();
         // All pack work is queued on the image cache; the first paint uses the Lucide fallback.
@@ -10688,11 +10726,11 @@ impl FolderView {
                                     })
                                     .child(
                                         div()
-                                            .h(px(6.))
+                                            .h(px(if windows_file_explorer_theme { 6. } else { 4. }))
                                             .w_full()
-                                            .rounded_full()
+                                            .rounded(px(2.))
                                             .bg(p.pressed)
-                                            .child(div().h_full().rounded_full().bg(bar_color).w(relative(frac))),
+                                            .child(div().h_full().rounded(px(2.)).bg(bar_color).w(relative(frac))),
                                     )
                                     // free of total, and how full in per cent at the right (a Discord request: the card had room for it)
                                     .child(
@@ -10702,6 +10740,7 @@ impl FolderView {
                                             .min_w_0()
                                             .overflow_hidden()
                                             .whitespace_nowrap()
+                                            .when(!windows_file_explorer_theme, |d| d.font_family(mono_font.clone()))
                                             .text_xs()
                                             .text_color(p.text_secondary)
                                             .child(div().min_w_0().overflow_hidden().text_ellipsis().child(if d.total > 0 { crate::rtl::capacity_line(&format::size(d.free), t!("boş"), &format::size(d.total)) } else { String::new() }))
@@ -10957,6 +10996,7 @@ impl FolderView {
                             .overflow_hidden()
                             .text_ellipsis()
                             .whitespace_nowrap()
+                            .when(!windows_file_explorer_theme, |d| d.font_family(mono_font.clone()).text_xs())
                             .text_color(p.text_tertiary)
                             .child(parent),
                     )
@@ -10968,6 +11008,7 @@ impl FolderView {
                             .overflow_hidden()
                             .text_ellipsis()
                             .whitespace_nowrap()
+                            .when(!windows_file_explorer_theme, |d| d.font_family(mono_font.clone()).text_xs())
                             .text_color(p.text_secondary)
                             .child(size_text),
                     )
@@ -10978,6 +11019,7 @@ impl FolderView {
                             .overflow_hidden()
                             .text_ellipsis()
                             .whitespace_nowrap()
+                            .when(!windows_file_explorer_theme, |d| d.font_family(mono_font.clone()).text_xs())
                             .text_color(p.text_secondary)
                             .child(time),
                     )
@@ -11213,6 +11255,81 @@ impl FolderView {
                 v_flex()
                     .p_6()
                     .gap_4()
+                    .when(!windows_file_explorer_theme, |d| {
+                        d.child(
+                            h_flex()
+                                .pb_3()
+                                .border_b_1()
+                                .border_color(p.divider)
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .child(
+                                    v_flex()
+                                        .gap_0p5()
+                                        .child(
+                                            div()
+                                                .font_family(heading_font)
+                                                .text_base()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(p.text)
+                                                .child("Workbench Overview"),
+                                        )
+                                        .child(
+                                            div()
+                                                .font_family(mono_font.clone())
+                                                .text_xs()
+                                                .text_color(p.text_tertiary)
+                                                .child(format!("{vol_count} volumes • {pin_count} pinned paths")),
+                                        ),
+                                )
+                                .child(
+                                    h_flex()
+                                        .gap_2()
+                                        .items_center()
+                                        .child(
+                                            h_flex()
+                                                .id("home-cmd-k")
+                                                .h(px(26.))
+                                                .px_2p5()
+                                                .gap_1p5()
+                                                .items_center()
+                                                .rounded(theme::RADIUS_SM)
+                                                .bg(p.tile_bg)
+                                                .border_1()
+                                                .border_color(p.border)
+                                                .cursor_pointer()
+                                                .hover(|s| s.bg(p.tile_hover).border_color(p.accent))
+                                                .font_family(mono_font.clone())
+                                                .text_xs()
+                                                .text_color(p.text_secondary)
+                                                .child(Icon::new(L::Search).size(px(12.)).text_color(p.accent))
+                                                .child("Ctrl+K")
+                                                .on_click(|_, w, cx| w.dispatch_action(Box::new(crate::actions::ToggleCommandPalette), cx)),
+                                        )
+                                        .child(
+                                            h_flex()
+                                                .id("home-split-f2")
+                                                .h(px(26.))
+                                                .px_2p5()
+                                                .gap_1p5()
+                                                .items_center()
+                                                .rounded(theme::RADIUS_SM)
+                                                .bg(p.tile_bg)
+                                                .border_1()
+                                                .border_color(p.border)
+                                                .cursor_pointer()
+                                                .hover(|s| s.bg(p.tile_hover).border_color(p.accent))
+                                                .font_family(mono_font.clone())
+                                                .text_xs()
+                                                .text_color(p.text_secondary)
+                                                .child(Icon::new(L::Columns2).size(px(12.)).text_color(p.text_secondary))
+                                                .child("Split [F2]")
+                                                .on_click(|_, w, cx| w.dispatch_action(Box::new(crate::actions::ToggleDualPane), cx)),
+                                        ),
+                                ),
+                        )
+                    })
                     // what makes the most of rustyfiles, until closed (suggest.rs)
                     .when(crate::suggest::quick_setup_shown(cx), |d| d.child(crate::suggest::quick_setup(p, avail, cx)).child(div().h_2()))
                     .when(shown("quick"), |d| d.child(section(t!("Hızlı Erişim"))).child(pinned_grid).child(div().h_2()))

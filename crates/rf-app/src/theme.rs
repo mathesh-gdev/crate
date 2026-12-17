@@ -104,36 +104,34 @@ pub fn follow_system_accent(cx: &mut App) {
 }
 
 impl Palette {
-    // Fluent (Windows 11) values: chrome is Mica, content sits on one translucent layer,
-    // selection is a quiet neutral fill plus an accent pill (see `selection_pill`), and the
-    // accent is the user's own Windows accent color.
+    // Precision Workbench Light: Crisp Off-White surfaces, dark zinc text, Vermilion accent.
     pub fn light() -> Self {
-        let accent = system_accent().map(|a| a.dark1()).unwrap_or(0x005FB8);
+        let accent = rf_win::accent::override_color().map(|c| rf_win::accent::from_color(c).dark1()).unwrap_or(0xEA580C);
         Self {
             dark: false,
-            window_bg: hexa(0xF3F3F3, 0.30),
-            titlebar_bg: hexa(0xEBEBEB, 0.0),
-            sidebar_bg: hexa(0xFFFFFF, 0.0),
-            content_bg: hexa(0xFFFFFF, 0.50),
-            address_bg: hexa(0x000000, 0.0),
-            toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0xF9F9F9),
-            bar_bg: hexa(0xF9F9F9, 0.0),
-            tile_bg: hexa(0xFFFFFF, 0.70),
-            tile_hover: hexa(0xF9F9F9, 0.50),
-            border: hexa(0x000000, 0.07),
-            divider: hexa(0x000000, 0.07),
-            text: hexa(0x000000, 0.90),
-            text_secondary: hexa(0x000000, 0.62),
-            text_tertiary: hexa(0x000000, 0.45),
+            window_bg: hex(0xE4E4E7),
+            titlebar_bg: hex(0xECECEF),
+            sidebar_bg: hex(0xECECEF),
+            content_bg: hex(0xF4F4F5),
+            address_bg: hex(0xFFFFFF),
+            toolbar_bg: hex(0xF4F4F5),
+            card_bg: hex(0xFFFFFF),
+            bar_bg: hex(0xECECEF),
+            tile_bg: hex(0xFFFFFF),
+            tile_hover: hex(0xE4E4E7),
+            border: hex(0xD4D4D8),
+            divider: hex(0xE4E4E7),
+            text: hex(0x18181B),
+            text_secondary: hex(0x52525B),
+            text_tertiary: hex(0x71717A),
             accent: hex(accent),
             accent_text: hex(0xFFFFFF),
-            hover: hexa(0x000000, 0.04),
-            pressed: hexa(0x000000, 0.07),
-            selection: hexa(0x000000, 0.06),
-            selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.70),
-            danger: hex(0xC42B1C),
+            hover: hexa(0x18181B, 0.05),
+            pressed: hexa(0x18181B, 0.09),
+            selection: hexa(accent, 0.12),
+            selection_border: hexa(accent, 0.50),
+            tab_active: hex(0xF4F4F5),
+            danger: hex(0xDC2626),
             liquid: false,
         }
     }
@@ -166,37 +164,32 @@ impl Palette {
     }
 
     pub fn dark() -> Self {
-        let accent = system_accent().map(|a| a.light2()).unwrap_or(0x60CDFF);
+        let accent = rf_win::accent::override_color().unwrap_or(0xEA580C);
         Self {
             dark: true,
-            // a neutral wash over Mica: keeps its depth but tames a strongly colored wallpaper
-            // (a red desktop made the whole window look red)
-            window_bg: hexa(0x202020, 0.40),
-            titlebar_bg: hexa(0x1C1C1C, 0.0),
-            sidebar_bg: hexa(0x000000, 0.0),
-            // darker than Fluent's LayerFill (#3A3A3A 30%), close to Explorer's content pane
-            // (~#1B1B1B over Mica): calmer, less desktop tint behind the files
-            content_bg: hexa(0x141414, 0.45),
-            address_bg: hexa(0x000000, 0.0),
-            toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0x2C2C2C),
-            bar_bg: hexa(0x2C2C2C, 0.0),
-            tile_bg: hexa(0xFFFFFF, 0.0512),
-            tile_hover: hexa(0xFFFFFF, 0.0837),
-            border: hexa(0xFFFFFF, 0.08),
-            divider: hexa(0xFFFFFF, 0.07),
-            text: hexa(0xFFFFFF, 0.94),
-            text_secondary: hexa(0xFFFFFF, 0.70),
-            text_tertiary: hexa(0xFFFFFF, 0.46),
+            window_bg: hex(0x0F0F12),
+            titlebar_bg: hex(0x141417),
+            sidebar_bg: hex(0x141417),
+            content_bg: hex(0x18181B),
+            address_bg: hex(0x111114),
+            toolbar_bg: hex(0x18181B),
+            card_bg: hex(0x202025),
+            bar_bg: hex(0x141417),
+            tile_bg: hex(0x202025),
+            tile_hover: hex(0x27272A),
+            border: hex(0x2A2A30),
+            divider: hex(0x232329),
+            text: hex(0xF4F4F5),
+            text_secondary: hex(0xA1A1AA),
+            text_tertiary: hex(0x71717A),
             accent: hex(accent),
-            // Fluent: text on a light accent fill is dark
-            accent_text: hexa(0x000000, 0.90),
-            hover: hexa(0xFFFFFF, 0.06),
-            pressed: hexa(0xFFFFFF, 0.10),
-            selection: hexa(0xFFFFFF, 0.085),
-            selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.06),
-            danger: hex(0xFF99A4),
+            accent_text: hex(0xFFFFFF),
+            hover: hexa(0xFFFFFF, 0.055),
+            pressed: hexa(0xFFFFFF, 0.095),
+            selection: hexa(accent, 0.14),
+            selection_border: hexa(accent, 0.50),
+            tab_active: hex(0x18181B),
+            danger: hex(0xEF4444),
             liquid: false,
         }
     }
@@ -294,14 +287,14 @@ impl Palette {
     }
 }
 
-/// The plain window ground of the "Solid" material: Windows 11's own colour, or pure black on the Black theme.
+/// The plain window ground of the "Solid" material: Crate Precision Workbench shell surface, or pure black on Black theme.
 fn solid_window_bg(p: &Palette, black_theme: bool) -> Hsla {
     if black_theme {
         hex(0x000000)
     } else if p.dark {
-        hex(0x202020)
+        hex(0x0F0F12)
     } else {
-        hex(0xF3F3F3)
+        hex(0xE4E4E7)
     }
 }
 
@@ -320,13 +313,12 @@ fn apply_explorer_light(p: &mut Palette, window_active: bool, material: bool) {
         return;
     }
     if material {
-        let light = Palette::light();
-        p.titlebar_bg = light.titlebar_bg;
-        p.sidebar_bg = light.sidebar_bg;
-        p.content_bg = light.content_bg;
-        p.address_bg = light.address_bg;
-        p.toolbar_bg = light.toolbar_bg;
-        p.tab_active = light.tab_active;
+        p.titlebar_bg = hexa(0xEBEBEB, 0.0);
+        p.sidebar_bg = hexa(0xFFFFFF, 0.0);
+        p.content_bg = hexa(0xFFFFFF, 0.50);
+        p.address_bg = hexa(0x000000, 0.0);
+        p.toolbar_bg = hexa(0x000000, 0.0);
+        p.tab_active = hexa(0xFFFFFF, 0.70);
         return;
     }
     p.titlebar_bg = if window_active { hex(0xCCDEEC) } else { hex(0xE8E8E8) };
@@ -398,12 +390,10 @@ pub fn popup_fill(p: &Palette) -> Option<Hsla> {
         return Some(p.window_bg);
     }
     if !crate::settings::materials_available() {
-        return Some(if p.dark { hex(0x2C2C2C) } else { hex(0xF9F9F9) });
+        return Some(if p.dark { hex(0x202025) } else { hex(0xFFFFFF) });
     }
-    // Windows' own menus lay a dense layer of their colour over the Acrylic (luminosity ~0.85 in light, ~0.96 in dark): the bare
-    // Acrylic is thin and takes the tint of what is behind it (user, 2026-12-03).
-    let mut c = if p.dark { hex(0x2C2C2C) } else { hex(0xF9F9F9) };
-    c.a = 0.8;
+    let mut c = if p.dark { hex(0x202025) } else { hex(0xFFFFFF) };
+    c.a = if crate::settings::solid_backdrop() { 0.98 } else { 0.88 };
     Some(c)
 }
 
@@ -430,28 +420,26 @@ pub fn glass_bar_wash(surface: u8) -> f32 {
     0.40 + 0.30 * f32::from(surface.min(100)) / 100.0
 }
 
-/// Icon tint per file category (SwiftUI-style colored symbols).
+/// Icon tint per file category (industrial Crate Precision Workbench palette).
 pub fn kind_color(cat: crate::icons::Category, dark: bool) -> Hsla {
     use crate::icons::Category::*;
     let c = match cat {
-        Folder => 0xF2B33D,
-        Image => 0xAF52DE,
-        Video => 0xFF375F,
-        Audio => 0xFF9F0A,
-        Archive => 0xA2845E,
-        Code => 0x30B0C7,
-        Document => 0x0A84FF,
-        Spreadsheet => 0x30D158,
-        Pdf => 0xFF453A,
-        // (discussion 1218: in System32 every row was the same grey; a program and a text file get a colour of their own, and only
-        // what has no kind stays grey. Indigo is a hue no other kind uses; the slate blue of text stays calm, as text files are many)
-        Executable => 0x5E5CE6,
-        Text => 0x7D8FB3,
-        Other => 0x8E8E93,
+        Folder => 0xEA580C,
+        Image => 0xD97706,
+        Video => 0xE11D48,
+        Audio => 0xF59E0B,
+        Archive => 0xB45309,
+        Code => 0x14B8A6,
+        Document => 0x3B82F6,
+        Spreadsheet => 0x22C55E,
+        Pdf => 0xEF4444,
+        Executable => 0x64748B,
+        Text => 0x94A3B8,
+        Other => 0x71717A,
     };
     let mut h = hex(c);
-    if !dark && matches!(cat, Folder) {
-        h.l *= 0.92;
+    if !dark && matches!(cat, Code | Spreadsheet) {
+        h.l *= 0.85;
     }
     h
 }
@@ -467,13 +455,13 @@ pub fn selection_pill(p: &Palette) -> Div {
 /// look cut, not like separate lines (they were rounded pills 4 px apart).
 pub fn selection_pill_joined(p: &Palette, above: bool, below: bool) -> Div {
     let (top, bottom) = pill_insets(above, below);
-    let r = px(1.5);
+    let r = px(1.);
     div()
         .absolute()
         .left(px(0.))
         .top(px(top))
         .bottom(px(bottom))
-        .w(px(3.))
+        .w(px(2.))
         .when(!above, |d| d.rounded_tl(r).rounded_tr(r))
         .when(!below, |d| d.rounded_bl(r).rounded_br(r))
         .bg(p.accent)
@@ -484,10 +472,10 @@ pub fn pill_insets(above: bool, below: bool) -> (f32, f32) {
     (if above { 1. } else { 8. }, if below { 1. } else { 8. })
 }
 
-pub const RADIUS: Pixels = px(8.);
-pub const RADIUS_SM: Pixels = px(6.);
-pub const ROW_H: Pixels = px(30.);
-pub const TITLEBAR_H: Pixels = px(40.);
+pub const RADIUS: Pixels = px(6.);
+pub const RADIUS_SM: Pixels = px(4.);
+pub const ROW_H: Pixels = px(28.);
+pub const TITLEBAR_H: Pixels = px(36.);
 
 /// The file manager window's tab row: [`TITLEBAR_H`], or 32 with "Compact window" (the tabs are 28 high and stand at its bottom).
 /// `top` laid over `base` at `amount` (0..=1) of its opacity, as one layer is painted over another: the accent washes of the window's
@@ -519,19 +507,18 @@ pub fn address_row_h(explorer: bool) -> f32 {
     if explorer {
         60.
     } else if crate::settings::compact_window() {
-        40.
+        36.
     } else {
-        48.
+        40.
     }
 }
 
-/// The height of the command bar's buttons: 32, or 28 in a bar of 36 (Settings › "Command bar height").
+/// The height of the command bar's buttons: 28 in compact/Precision Workbench bars, or 32 otherwise.
 pub fn command_button_px() -> f32 {
-    if crate::settings::command_bar_height() == 36 { 28. } else { 32. }
+    if crate::settings::command_bar_height() == 36 || !crate::settings::windows_file_explorer_theme() { 28. } else { 32. }
 }
 
-/// The command bar's row (`explorer`: as in [`address_row_h`]), unless Settings › "Command bar height" sets it. In the Explorer
-/// look its 32 px buttons have 8 px above and below (it was 58, 13 px a side, more room than the buttons need).
+/// The command bar's row (`explorer`: as in [`address_row_h`]), unless Settings › "Command bar height" sets it.
 pub fn command_bar_h(explorer: bool) -> f32 {
     // Settings › "Command bar height" (issue 693)
     if let h @ 1.. = crate::settings::command_bar_height() {
@@ -540,9 +527,9 @@ pub fn command_bar_h(explorer: bool) -> f32 {
     if explorer {
         48.
     } else if crate::settings::compact_window() {
-        38.
+        34.
     } else {
-        44.
+        36.
     }
 }
 
@@ -642,8 +629,8 @@ mod tests {
     #[test]
     fn solid_material_keeps_the_black_theme_pure_black() {
         assert_eq!(solid_window_bg(&Palette::black(), true), hex(0x000000));
-        assert_eq!(solid_window_bg(&Palette::dark(), false), hex(0x202020));
-        assert_eq!(solid_window_bg(&Palette::light(), false), hex(0xF3F3F3));
+        assert_eq!(solid_window_bg(&Palette::dark(), false), hex(0x0F0F12));
+        assert_eq!(solid_window_bg(&Palette::light(), false), hex(0xE4E4E7));
     }
 
     #[test]

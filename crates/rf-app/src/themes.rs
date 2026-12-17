@@ -21,9 +21,9 @@ use crate::theme::Palette;
 
 /// The palette's colours a theme may set, by their names in `theme.toml`.
 pub const COLOR_KEYS: &[&str] = &[
-    "window_bg", "titlebar_bg", "sidebar_bg", "content_bg", "card_bg", "bar_bg", "tile_bg", "tile_hover", "border", "divider", "text",
-    "text_secondary", "text_tertiary", "accent", "accent_text", "hover", "pressed", "selection", "selection_border", "tab_active",
-    "danger",
+    "window_bg", "titlebar_bg", "sidebar_bg", "content_bg", "address_bg", "toolbar_bg", "card_bg", "bar_bg", "tile_bg", "tile_hover",
+    "border", "divider", "text", "text_secondary", "text_tertiary", "accent", "accent_text", "hover", "pressed", "selection",
+    "selection_border", "tab_active", "danger",
 ];
 
 const ICON_EXTS: &[&str] = &["png", "svg", "ico"];
@@ -201,6 +201,8 @@ fn field<'a>(p: &'a mut Palette, key: &str) -> Option<&'a mut Hsla> {
         "titlebar_bg" => &mut p.titlebar_bg,
         "sidebar_bg" => &mut p.sidebar_bg,
         "content_bg" => &mut p.content_bg,
+        "address_bg" => &mut p.address_bg,
+        "toolbar_bg" => &mut p.toolbar_bg,
         "card_bg" => &mut p.card_bg,
         "bar_bg" => &mut p.bar_bg,
         "tile_bg" => &mut p.tile_bg,

@@ -23,7 +23,7 @@ use rf_win::watch::DirWatch;
 use super::*;
 
 /// The usual tree row height; extra compact rows are 22 px.
-const ROW_H: f32 = 30.;
+const ROW_H: f32 = 28.;
 /// Pixels of indent per level: every level, however deep.
 const INDENT: f32 = 16.;
 /// Past this level a row's tooltip has its whole name (the deep rows are the ones whose names are cut short).
@@ -1284,7 +1284,15 @@ impl Workspace {
         );
         let folded = self.tree_folded(cx);
         let heading = self.sidebar_fold(
-            div().px_2().pt_3().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text_tertiary).child(t!("Klasörler")),
+            div()
+                .px_2()
+                .pt_3()
+                .pb_1()
+                .font_family(crate::theme::mono_font(cx))
+                .text_size(px(11.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.text_tertiary)
+                .child(t!("Klasörler").to_uppercase()),
             t!("Klasörler"),
             "folders",
             folded,

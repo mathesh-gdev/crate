@@ -416,15 +416,16 @@ impl DockAppsWhere {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BackdropPref {
-    /// Default, like Explorer: a quiet desktop tint.
-    #[default]
+    /// Quiet desktop tint.
     Mica,
     /// Files' default: a more colorful variant of Mica.
     MicaAlt,
     Acrylic,
+    /// Default for Crate Precision Workbench: solid Carbon Graphite / Crisp Off-White surfaces.
+    #[default]
     Solid,
     /// Experimental: the screen behind the window, bent and frosted like glass (rf_win::glass).
-    /// An older version does not know this value and reads the field as the default (Mica);
+    /// An older version does not know this value and reads the field as the default (Solid);
     /// the other settings are kept (see `parse_lenient`).
     Glass,
 }
@@ -2257,7 +2258,7 @@ impl Default for Settings {
             thumb_app_badge: false,
             props_size: None,
             app_icon: None,
-            backdrop: BackdropPref::Mica,
+            backdrop: BackdropPref::Solid,
             solid_cleartype: false,
             tint: None,
             background_image: None,
@@ -2545,9 +2546,9 @@ static ICON_THEME: AtomicU8 = AtomicU8::new(0);
 static ICON_PACK: std::sync::OnceLock<parking_lot::RwLock<String>> = std::sync::OnceLock::new();
 /// The surface value (0..=100) the palette reads on every call, cheaper than the settings struct.
 static HG_SURFACE: AtomicU8 = AtomicU8::new(HG_DEFAULT[4]);
-static SOLID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SOLID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// The chosen material as a number, which the palette reads on every call (the Linux tint of the window, theme.rs).
-static BACKDROP_KIND: AtomicU8 = AtomicU8::new(0);
+static BACKDROP_KIND: AtomicU8 = AtomicU8::new(3);
 
 /// The chosen material, cheaper than the settings struct.
 #[allow(dead_code)]
@@ -3887,8 +3888,8 @@ yeni_alan = 3").unwrap();
         assert_eq!(back.backdrop, BackdropPref::Glass);
         // through the loader the app uses
         assert_eq!(Settings::parse_lenient(&text).unwrap().backdrop, BackdropPref::Glass);
-        // the default stays Mica
-        assert_eq!(Settings::default().backdrop, BackdropPref::Mica);
+        // the default stays Solid
+        assert_eq!(Settings::default().backdrop, BackdropPref::Solid);
     }
 
     #[test]
@@ -3957,14 +3958,13 @@ hg_tint = 101
 
     #[test]
     fn unknown_backdrop_value_costs_only_that_field() {
-        // what a version without Glass meets after the user picked it and went back: the value
-        // is dropped (Mica), every other setting of the file survives
+        // An unknown backdrop string falls back to the default (Solid) while every other setting survives.
         use super::BackdropPref;
         let s = Settings::parse_lenient("backdrop = \"cam\"
 show_hidden = true
 theme = \"dark\"
 ").unwrap();
-        assert_eq!(s.backdrop, BackdropPref::Mica);
+        assert_eq!(s.backdrop, BackdropPref::Solid);
         assert!(s.show_hidden);
         assert_eq!(s.theme, super::ThemePref::Dark);
     }

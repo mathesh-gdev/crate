@@ -415,9 +415,10 @@ impl CommandPalette {
             .px_3()
             .gap_3()
             .items_center()
+            .relative()
             .rounded(theme::RADIUS_SM)
             .text_sm()
-            .when(sel, |d| d.bg(p.selection))
+            .when(sel, |d| d.bg(p.selection).child(theme::selection_pill(p)))
             .when(!sel, |d| d.hover(|s| s.bg(p.hover)))
             .child(Icon::new(icon).size(px(16.)).text_color(if sel { p.accent } else { p.text_secondary }))
             .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
@@ -430,6 +431,7 @@ impl CommandPalette {
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
+                        .font_family(theme::mono_font(cx))
                         .text_xs()
                         .text_color(p.text_tertiary)
                         .child(keys),
@@ -514,7 +516,6 @@ impl Render for CommandPalette {
                     .bg(p.card_bg)
                     .border_1()
                     .border_color(p.border)
-                    .shadow_lg()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                         let n = this.rows();
@@ -545,7 +546,9 @@ impl Render for CommandPalette {
                             .flex()
                             .items_center()
                             .rounded(theme::RADIUS_SM)
-                            .bg(p.hover)
+                            .bg(p.address_bg)
+                            .border_1()
+                            .border_color(p.accent)
                             .child(
                                 crate::text_menu::input(&self.input)
                                     .appearance(false)

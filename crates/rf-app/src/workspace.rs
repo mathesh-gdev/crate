@@ -4614,8 +4614,19 @@ impl Workspace {
                     // rest on anything, it looks strange"): nothing under the strip continues the tab, so a tab open at the bottom
                     // looked cut off. Over glass the selected tab is the engine's lens, whose shape is drawn standing on the strip.
                     .when(self.tab_lens, |d| d.rounded_t(theme::RADIUS))
-                    .when(!self.tab_lens, |d| d.rounded(theme::RADIUS).mb(px(2.)))
-                    .text_sm()
+                    .when(!self.tab_lens && windows_theme, |d| d.rounded(theme::RADIUS).mb(px(2.)))
+                    .when(!self.tab_lens && !windows_theme, |d| {
+                        d.rounded(theme::RADIUS_SM)
+                            .mb(px(2.))
+                            .relative()
+                            .when(active, |d| {
+                                d.border_1()
+                                    .border_color(p.border)
+                                    .overflow_hidden()
+                                    .child(div().absolute().top_0().left_0().right_0().h(px(2.)).bg(p.accent))
+                            })
+                    })
+                    .text_xs()
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
                     .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.bg(p.tab_active))
@@ -4949,7 +4960,8 @@ impl Workspace {
         TitleBar::new()
             .h(theme::titlebar_h())
             .bg(p.titlebar_bg)
-            .border_color(gpui_kit::transparent_black())
+            .when(self.tab_lens, |d| d.border_color(gpui_kit::transparent_black()))
+            .when(!self.tab_lens, |d| d.border_b_1().border_color(p.border))
             .child(
                 h_flex()
                     .h_full()
@@ -4960,14 +4972,25 @@ impl Workspace {
                     .overflow_hidden()
                     .items_end()
                     .child(
-                        // sidebar toggle in the corner (Files has the pane button here, no app name)
-                        // centered over the Back button below (title bar pads 12 px, the nav row 8 px)
-                        h_flex().flex_shrink_0().w(px(TITLEBAR_LEAD)).h_full().items_end().child(
+                        h_flex().flex_shrink_0().w(px(TITLEBAR_LEAD)).h_full().items_end().gap_1p5().child(
+                            h_flex()
+                                .id("crate-mark")
+                                .mb(px(5.))
+                                .size(px(20.))
+                                .flex_shrink_0()
+                                .items_center()
+                                .justify_center()
+                                .rounded(theme::RADIUS_SM)
+                                .bg(p.accent)
+                                .text_xs()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(p.accent_text)
+                                .child("C"),
+                        ).child(
                             div()
                                 .id("tab-actions")
                                 .role(Role::Button)
                                 .aria_label(t!("Sekme eylemleri"))
-                                .ml(px(-2.))
                                 .mb(px(2.))
                                 .size(px(28.))
                                 .flex()
@@ -6275,6 +6298,7 @@ impl Workspace {
                                 .items_center()
                                 .rounded(theme::RADIUS_SM)
                                 .bg(if dirty > 0 { p.accent.opacity(0.14) } else { p.selection })
+                                .font_family(theme::mono_font(cx))
                                 .text_xs()
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(if dirty > 0 { p.accent } else { p.text })
@@ -6282,10 +6306,10 @@ impl Workspace {
                                 .child(badge_text),
                         )
                     })
-                    .child(pill_btn("dev-term", "Terminal", L::SquareTerminal).on_click(move |_, _, _| crate::ctx_menu::open_terminal(dir_term.clone())))
-                    .child(pill_btn("dev-ide", "Editor", L::Code).on_click(move |_, _, _| open_in_ide(dir_ide.clone(), ide.clone())))
-                    .child(pill_btn("dev-win", "Win", L::Copy).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(win_str.clone()))))
-                    .child(pill_btn("dev-posix", "POSIX", L::Link).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(posix_str.clone()))))
+                    .child(pill_btn("dev-term", "Terminal", L::SquareTerminal).font_family(theme::mono_font(cx)).on_click(move |_, _, _| crate::ctx_menu::open_terminal(dir_term.clone())))
+                    .child(pill_btn("dev-ide", "Editor", L::Code).font_family(theme::mono_font(cx)).on_click(move |_, _, _| open_in_ide(dir_ide.clone(), ide.clone())))
+                    .child(pill_btn("dev-win", "Win", L::Copy).font_family(theme::mono_font(cx)).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(win_str.clone()))))
+                    .child(pill_btn("dev-posix", "POSIX", L::Link).font_family(theme::mono_font(cx)).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(posix_str.clone()))))
             });
         let omnibar = h_flex()
             .id("omnibar")
@@ -6304,20 +6328,23 @@ impl Workspace {
             .when(!searching, |d| d.aria_description(loc.path().map(|p| p.display().to_string()).unwrap_or_else(|| crate::i18n::td(&loc.title()).to_string())))
             .flex_1()
             .min_w(px(160.))
-            .h(px(if explorer_look { 40. } else { 36. }))
+            .h(px(if explorer_look { 40. } else { 30. }))
             .mx_1()
             .pl_2()
             .pr_1()
             .gap_1()
             .items_center()
-            .when(explorer_look, |d| d.rounded(theme::RADIUS))
-            .when(!explorer_look, |d| d.rounded_full())
-            .bg(if cx.global::<crate::settings::Settings>().accent_address_bar { theme::wash(p.content_bg, p.accent, theme::accent_wash_amount(p)) } else { p.content_bg })
+            .rounded(theme::RADIUS)
+            .bg(if cx.global::<crate::settings::Settings>().accent_address_bar {
+                theme::wash(p.address_bg, p.accent, theme::accent_wash_amount(p))
+            } else {
+                p.address_bg
+            })
             .border_1()
             .border_color(if focused { p.accent } else { p.border })
             .relative()
             // the New Year's frost (seasonal.rs)
-            .when(crate::seasonal::on(cx), |d| d.child(crate::seasonal::frost(if explorer_look { f32::from(theme::RADIUS) } else { 18. }, p.dark)))
+            .when(crate::seasonal::on(cx), |d| d.child(crate::seasonal::frost(f32::from(theme::RADIUS), p.dark)))
             .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.search_mode && ev.keystroke.key == "escape" {
                     this.exit_search(window, cx);
@@ -6372,7 +6399,8 @@ impl Workspace {
 
         h_flex()
             .h(px(theme::address_row_h(explorer_look)))
-            .when(explorer_look, |d| d.bg(p.address_bg))
+            .bg(if explorer_look { p.address_bg } else { p.toolbar_bg })
+            .when(!explorer_look, |d| d.border_b_1().border_color(p.border))
             .px_2()
             .gap(if explorer_look { px(16.) } else { px(4.) })
             .items_center()
@@ -6391,6 +6419,29 @@ impl Workspace {
             .child(self.nav_button("up", L::ArrowUp, can_up, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.up(cx))))
             .child(self.nav_button("refresh", L::RotateCw, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
             .child(omnibar)
+            .when(!explorer_look, |d| {
+                d.child(
+                    h_flex()
+                        .id("toolbar-cmd-k")
+                        .role(Role::Button)
+                        .aria_label("Command Palette (Ctrl+K)")
+                        .h(px(30.))
+                        .px_2()
+                        .gap_1p5()
+                        .flex_shrink_0()
+                        .items_center()
+                        .rounded(theme::RADIUS)
+                        .bg(p.card_bg)
+                        .border_1()
+                        .border_color(if self.palette.is_some() { p.accent } else { p.border })
+                        .cursor_pointer()
+                        .hover(|s| s.bg(p.hover).border_color(p.accent))
+                        .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new("Command Palette  (Ctrl+K)").build(w, cx))
+                        .child(Icon::new(L::Search).size(px(13.)).text_color(p.accent))
+                        .child(div().font_family(theme::mono_font(cx)).text_xs().text_color(p.text_secondary).child("Ctrl+K"))
+                        .on_click(cx.listener(|this, _, window, cx| this.toggle_command_palette(window, cx))),
+                )
+            })
             .child(crate::status_center::render_button(&self.ops, p, cx))
             // Settings as a button of its own (in place of the sidebar's row, when asked for): beside the Status Center, in the row
             // that every page has. On the command bar it was gone wherever the bar is not drawn (Home, the Recycle Bin, Settings
@@ -6753,9 +6804,9 @@ impl Workspace {
         let accent_bar = cx.global::<crate::settings::Settings>().accent_commandbar;
         h_flex()
             .h(px(theme::command_bar_h(windows_theme)))
-            .when(windows_theme, |d| d.bg(p.toolbar_bg))
-            // the accent wash (Settings › Appearance › Theme), over the Explorer look's bar colour or over nothing
-            .when(accent_bar, |d| d.bg(theme::wash(if windows_theme { p.toolbar_bg } else { gpui_kit::transparent_black() }, p.accent, theme::accent_wash_amount(p))))
+            .bg(p.toolbar_bg)
+            // the accent wash (Settings › Appearance › Theme), over the bar colour
+            .when(accent_bar, |d| d.bg(theme::wash(p.toolbar_bg, p.accent, theme::accent_wash_amount(p))))
             .when(windows_theme, |d| d.px_1())
             .when(!windows_theme, |d| d.px_2())
             .gap_0p5()
@@ -6977,9 +7028,9 @@ impl Workspace {
         let accent_bar = cx.global::<crate::settings::Settings>().accent_commandbar;
         h_flex()
             .h(px(theme::command_bar_h(windows_theme)))
-            .when(windows_theme, |d| d.bg(p.toolbar_bg))
-            // the accent wash (Settings › Appearance › Theme), over the Explorer look's bar colour or over nothing
-            .when(accent_bar, |d| d.bg(theme::wash(if windows_theme { p.toolbar_bg } else { gpui_kit::transparent_black() }, p.accent, theme::accent_wash_amount(p))))
+            .bg(p.toolbar_bg)
+            // the accent wash (Settings › Appearance › Theme), over the bar colour
+            .when(accent_bar, |d| d.bg(theme::wash(p.toolbar_bg, p.accent, theme::accent_wash_amount(p))))
             .when(windows_theme, |d| d.px_1())
             .when(!windows_theme, |d| d.px_2())
             .gap_0p5()
@@ -7037,7 +7088,17 @@ impl Workspace {
         let drop_bg = p.selection;
         // (the row fills the box; its own width, measured as it is laid out, is the room the segments have)
         let room = self.crumb_room.clone();
-        let mut row = h_flex().flex_1().min_w_0().relative().gap_0p5().items_center().text_sm().overflow_hidden().child(
+        let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let mut row = h_flex()
+            .flex_1()
+            .min_w_0()
+            .relative()
+            .gap_0p5()
+            .items_center()
+            .when(!windows_theme, |d| d.font_family(theme::mono_font(cx)).text_xs())
+            .when(windows_theme, |d| d.text_sm())
+            .overflow_hidden()
+            .child(
             canvas(
                 move |bounds, window, _| {
                     let w = f32::from(bounds.size.width);
@@ -7120,7 +7181,11 @@ impl Workspace {
                 .px_0p5()
                 .rounded(theme::RADIUS_SM)
                 .hover(|s| s.bg(p.hover))
-                .child(Icon::new(L::ChevronRight).size(px(12.)).text_color(p.text_tertiary))
+                .child(if windows_theme {
+                    Icon::new(L::ChevronRight).size(px(12.)).text_color(p.text_tertiary).into_any_element()
+                } else {
+                    div().px_0p5().text_color(p.text_tertiary).child("/").into_any_element()
+                })
                 .on_hover({
                     let dir = dir.clone();
                     cx.listener(move |this, hovered: &bool, window, cx| {
@@ -7833,10 +7898,11 @@ impl Workspace {
                 .px_2()
                 .pt(px(if extra_compact { 4. } else if compact { 8. } else { 12. }))
                 .pb(px(if extra_compact { 2. } else { 4. }))
-                .text_xs()
+                .when(!explorer_look, |d| d.font_family(theme::mono_font(cx)).text_size(px(11.)))
+                .when(explorer_look, |d| d.text_xs())
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text_tertiary)
-                .child(t);
+                .child(if explorer_look { t.to_string() } else { t.to_uppercase() });
             if explorer_look { d.flex_shrink_0() } else { d }
         };
         // the "drop here to pin" row lives as long as a file drag does, and so does a drag's place among the pins
@@ -8483,7 +8549,7 @@ impl Workspace {
         v_flex()
             .w(px(if self.sidebar_rail { RAIL_W } else { self.sidebar_w }))
             .h_full()
-            .when(explorer_look, |d| d.bg(p.sidebar_bg))
+            .bg(p.sidebar_bg)
             .child(
                 v_flex()
                     .relative()
@@ -8575,6 +8641,58 @@ impl Workspace {
                             .py_1()
                             .children(bottom),
                     )
+            })
+            .when(!rail && !explorer_look && self.picker.is_none(), |d| {
+                let can_cache = self.active_tab().read(cx).location().path().is_some();
+                d.child(div().h(px(1.)).bg(p.divider)).child(
+                    h_flex()
+                        .px_2()
+                        .py_1()
+                        .gap_1()
+                        .items_center()
+                        .child(
+                            h_flex()
+                                .id("sb-tool-cache")
+                                .flex_1()
+                                .h(px(26.))
+                                .px_2()
+                                .gap_1()
+                                .items_center()
+                                .justify_center()
+                                .rounded(theme::RADIUS_SM)
+                                .border_1()
+                                .border_color(p.border)
+                                .bg(p.card_bg)
+                                .text_xs()
+                                .text_color(if can_cache { p.text_secondary } else { p.text_tertiary })
+                                .when(can_cache, |b| b.cursor_pointer().hover(|s| s.bg(p.hover).text_color(p.text)).on_click(|_, w, cx| w.dispatch_action(Box::new(ScanBuildCaches), cx)))
+                                .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new("Build Cache Scanner").build(w, cx))
+                                .child(Icon::new(L::Zap).size(px(12.)).text_color(p.accent))
+                                .child("Cache"),
+                        )
+                        .child(
+                            h_flex()
+                                .id("sb-tool-workspaces")
+                                .flex_1()
+                                .h(px(26.))
+                                .px_2()
+                                .gap_1()
+                                .items_center()
+                                .justify_center()
+                                .rounded(theme::RADIUS_SM)
+                                .border_1()
+                                .border_color(p.border)
+                                .bg(p.card_bg)
+                                .text_xs()
+                                .text_color(p.text_secondary)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(p.hover).text_color(p.text))
+                                .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new("Saved Workspaces").build(w, cx))
+                                .on_click(|_, w, cx| w.dispatch_action(Box::new(ManageWorkspaces), cx))
+                                .child(Icon::new(L::Layers).size(px(12.)).text_color(p.accent))
+                                .child("Spaces"),
+                        ),
+                )
             })
             // (not while Settings is the command bar's button: issue 295)
             .when(!settings_on_bar, |d| {
@@ -8728,14 +8846,17 @@ impl Workspace {
             crate::transfer_view::strip(&self.ops, p, rf_core::transfer::strip_room(bar_w, held), cx)
         });
         let perf = cx.global::<crate::settings::Settings>().show_perf_info;
+        let dual_on = self.tabs.get(self.active).is_some_and(|t| t.right.is_some());
+        let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
         h_flex()
-            .h(px(32.))
+            .h(px(if explorer_look { 32. } else { 28. }))
             .flex_shrink_0()
+            .when(!explorer_look, |d| d.bg(p.titlebar_bg).font_family(theme::mono_font(cx)))
             .px_3()
             .items_center()
             .justify_between()
             .border_t_1()
-            .border_color(p.divider)
+            .border_color(p.border)
             .text_xs()
             .text_color(p.text_secondary)
             .child(left)
@@ -8743,8 +8864,26 @@ impl Workspace {
             .children(strip)
             .child(
                 h_flex()
-                    .gap_3()
+                    .gap_2()
                     .items_center()
+                    .when(!explorer_look, |d| {
+                        d.child(
+                            h_flex()
+                                .id("status-split-toggle")
+                                .h(px(20.))
+                                .px_1p5()
+                                .gap_1()
+                                .items_center()
+                                .rounded(theme::RADIUS_SM)
+                                .cursor_pointer()
+                                .when(dual_on, |b| b.bg(p.selection).text_color(p.accent))
+                                .when(!dual_on, |b| b.hover(|s| s.bg(p.hover).text_color(p.text)))
+                                .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new("Split View (F2)").build(w, cx))
+                                .on_click(|_, w, cx| w.dispatch_action(Box::new(ToggleDualPane), cx))
+                                .child(Icon::new(L::Columns2).size(px(11.)))
+                                .child("Split [F2]"),
+                        )
+                    })
                     .children(git.map(|g| {
                         // Files-style git controls: ↑↓ (sync menu) and the branch (branch menu)
                         let view = self.active_tab().downgrade();
@@ -8865,8 +9004,8 @@ fn format_selection_status(
     }
 }
 
-/// Title bar: width of the leading corner button, tab width range.
-const TITLEBAR_LEAD: f32 = 32.;
+/// Title bar: width of the leading Crate emblem + sidebar menu button, tab width range.
+const TITLEBAR_LEAD: f32 = 58.;
 /// New tab: the "+" box grows to a tab, then the next "+" slides out from behind it.
 const TAB_ANIM_MS: u64 = 200;
 const PLUS_ANIM_MS: u64 = 160;
@@ -10280,8 +10419,8 @@ impl Render for Workspace {
         // (at the right this is the old rule, `viewport_w >= preview_w + LIST_MIN + sidebar`; at the bottom the height decides)
         let preview_bottom = self.preview_at_bottom(cx);
         let side_used = if show_sidebar { side_w } else { 0. };
-        // The content card keeps its outer margin on both sides when there is no sidebar.
-        let left_inset = if !windows_theme && !compact && !show_sidebar { 8. } else { 0. };
+        // In Precision Workbench mode (`!windows_theme`), content sits edge-to-edge against crisp 1px structural borders.
+        let left_inset = 0.;
         let content_side_used = side_used + left_inset + vtab_w;
         // (the height and the split's shape matter only to the bottom position: the right one reads nothing else)
         let (viewport_h, preview_stacked) = if preview_bottom { (f32::from(window.viewport_size().height), self.preview_stacked(cx)) } else { (0., false) };
@@ -10825,6 +10964,7 @@ impl Render for Workspace {
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, ev: &MouseUpEvent, window, cx| this.tab_released_outside(ev, window, cx)))
             .size_full()
             .bg(p.window_bg)
+            .font_family(theme::ui_font(cx))
             .text_color(p.text)
             // Windows 10 draws no top edge on a window without a title bar (Windows 11 does): the line is drawn here, as Windows
             // Terminal does (issue 990: "a line is missing from the top of the window"), but not on a maximized window, which has none
@@ -11071,7 +11211,7 @@ impl Render for Workspace {
                             .h_full()
                             .relative()
                             .flex_shrink_0()
-                            .when(windows_theme && !glass_peek, |d| d.border_r_1().border_color(p.divider))
+                            .when(!glass_peek, |d| d.border_r_1().border_color(p.border))
                             .child(div().h_full().when(glass_peek, |d| d.opacity(0.)).child(s))
                             .child(resize_handle("sidebar-resize", ResizeSidebar, false))
                             // on the rail, a pointer that RESTS opens the full sidebar over the content: a pointer only passing over
@@ -11134,9 +11274,9 @@ impl Render for Workspace {
                             .flex_col()
                             // (compact: no margin and no round corners at the right and the bottom, only the edges that face the
                             // sidebar and the bars)
-                            .when(!windows_theme && !compact, |d| d.mr_2().rounded(theme::RADIUS).border_1().border_color(p.border))
-                            .when(left_inset > 0., |d| d.ml_2())
-                            .when(!windows_theme && compact, |d| d.rounded_tl(theme::RADIUS).border_l_1().border_t_1().border_color(p.border))
+                    .when(!windows_theme && !compact, |d| d.border_1().border_color(p.border))
+                    .when(left_inset > 0., |d| d.ml_2())
+                    .when(!windows_theme && compact, |d| d.border_l_1().border_t_1().border_color(p.border))
                             .children(content_commandbar)
                             .children(filter_strip)
                             // (in the Open / Save dialog, a click in the list is the user's own pick: PickSession::touched)
@@ -11244,8 +11384,7 @@ impl Render for Workspace {
                     .child(toolbar)
                     .children(bookmarks_bar)
                     .children(top_commandbar)
-                    .child(content_area)
-                    .when(!windows_theme && !compact, |d| d.child(div().h(px(8.))));
+                    .child(content_area);
                 match vertical_rail {
                     Some(rail) => h_flex()
                         .flex_1()
