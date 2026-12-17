@@ -40,7 +40,7 @@ impl Location {
                 Some(Location::RecycleBin)
             }
             // (HyperDownload's page, as a saved session names it)
-            "Crate:downloads" => Some(Location::Downloads),
+            "crate:downloads" => Some(Location::Downloads),
             _ => None,
         }
     }

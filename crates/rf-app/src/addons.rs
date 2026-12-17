@@ -725,7 +725,7 @@ mod tests {
     fn add_ons_live_beside_the_app_folder_and_a_test_copy_keeps_its_own() {
         use std::path::Path;
         let base = Path::new(r"C:\Users\u\AppData\Local\Crate");
-        assert_eq!(super::root_for(base, false), Path::new(r"C:\Users\u\AppData\Local\crate-addons"));
+        assert_eq!(super::root_for(base, false), Path::new(r"C:\Users\u\AppData\Local\Crate-addons"));
         assert_eq!(super::root_for(base, true), base.join("addons"));
     }
 
