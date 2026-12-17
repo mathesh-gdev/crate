@@ -1,16 +1,16 @@
-//! Add-ons: separate programs rustyfiles can install on the user's click and talk to (the first: HyperDownload, the download
-//! manager, `gelenmedya/hyperdownload`). An add-on is never code loaded into rustyfiles: it is a program of its own in its own
+//! Add-ons: separate programs Crate can install on the user's click and talk to (the first: HyperDownload, the download
+//! manager, `gelenmedya/hyperdownload`). An add-on is never code loaded into Crate: it is a program of its own in its own
 //! folder, so its licence and its crashes stay apart.
 //!
-//! WHERE THEY COME FROM. The list is `addons.json` in rustyfiles' own repository: each add-on's version and, for each processor,
+//! WHERE THEY COME FROM. The list is `addons.json` in Crate's own repository: each add-on's version and, for each processor,
 //! the URL of its zip (a GitHub release of the add-on's repository) and that zip's SHA-256. A zip whose SHA-256 is not the listed one
 //! is not installed. Nothing is downloaded until the user clicks Install or Update.
 //!
-//! WHERE THEY GO. `<local data>\addons\<id>\<version>\` (local data: `%LOCALAPPDATA%\rustyfiles`, or the portable copy's own
+//! WHERE THEY GO. `<local data>\addons\<id>\<version>\` (local data: `%LOCALAPPDATA%\Crate`, or the portable copy's own
 //! `data` folder), with `<local data>\addons\<id>\installed.json` naming the version that is in use. An update unpacks the new
 //! version beside the old one and then switches `installed.json`, so a failed update leaves the old one working.
 //!
-//! `RUSTYFILES_ADDONS_MANIFEST` names another list (a URL, or a file path) for testing.
+//! `CRATE_ADDONS_MANIFEST` names another list (a URL, or a file path) for testing.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const MANIFEST_URL: &str = "https://raw.githubusercontent.com/gelenmedya/rustyfiles/main/addons.json";
+pub const MANIFEST_URL: &str = "https://raw.githubusercontent.com/mathesh-gdev/crate/main/addons.json";
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Manifest {
@@ -43,7 +43,7 @@ pub struct AddonInfo {
     /// New and still settling (inalterm): the Add-ons page puts the "Experimental" pill next to its name.
     #[serde(default)]
     pub experimental: bool,
-    /// Who makes it: "rustyfiles" or "community". A list without the field means rustyfiles (the first three add-ons are ours).
+    /// Who makes it: "Crate" or "community". A list without the field means Crate (the first three add-ons are ours).
     #[serde(default)]
     pub by: Option<String>,
     /// The maker's name, shown beside the "Community" badge.
@@ -58,17 +58,17 @@ pub struct AddonInfo {
 /// Who made an add-on or a theme, for the badge on its card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
-    Rustyfiles,
+    Crate,
     Community,
 }
 
 impl Maker {
-    /// The list's `by` field. Anything but "community" (a missing field, a word from a later list) is rustyfiles', so that a list
+    /// The list's `by` field. Anything but "community" (a missing field, a word from a later list) is Crate', so that a list
     /// that does not say is never shown as someone else's work.
     pub fn parse(by: Option<&str>) -> Maker {
         match by {
             Some(b) if b.trim().eq_ignore_ascii_case("community") => Maker::Community,
-            _ => Maker::Rustyfiles,
+            _ => Maker::Crate,
         }
     }
 }
@@ -105,14 +105,14 @@ impl AddonInfo {
     }
 }
 
-/// Where add-ons are installed: `rustyfiles-addons` BESIDE rustyfiles' own folder (`%LOCALAPPDATA%\rustyfiles-addons`).
+/// Where add-ons are installed: `crate-addons` BESIDE Crate's own folder (`%LOCALAPPDATA%\crate-addons`).
 ///
-/// WHY NOT INSIDE IT (2026-12-16): an update of rustyfiles ends every process whose program is under its folder, `%LOCALAPPDATA%\
-/// rustyfiles` (Velopack 1.2.161's apply: "Checking for running processes in ..." then "Killing process" for each). With the
-/// add-ons in `rustyfiles\addons`, an update also ended inalterm with every shell in it (and would end HyperDownload in the middle
+/// WHY NOT INSIDE IT (2026-12-16): an update of Crate ends every process whose program is under its folder, `%LOCALAPPDATA%\
+/// Crate` (Velopack 1.2.161's apply: "Checking for running processes in ..." then "Killing process" for each). With the
+/// add-ons in `crate\addons`, an update also ended inalterm with every shell in it (and would end HyperDownload in the middle
 /// of a download, and HyperTask). The updater's log showed inalterm.exe and its two OpenConsole.exe among the killed processes.
 ///
-/// A copy with settings of its own (`RUSTYFILES_CONFIG_DIR`) and the portable copy keep them in their own folder, as before: no
+/// A copy with settings of its own (`CRATE_CONFIG_DIR`) and the portable copy keep them in their own folder, as before: no
 /// updater runs there.
 pub fn root() -> Option<PathBuf> {
     let base = crate::settings::local_data_dir()?;
@@ -132,10 +132,10 @@ fn root_for(base: &Path, own_folder: bool) -> PathBuf {
 
 /// Whether this copy keeps everything in its own data folder (a test copy, the portable copy).
 fn keeps_own_folder() -> bool {
-    std::env::var_os("RUSTYFILES_CONFIG_DIR").is_some_and(|d| !d.is_empty()) || rf_win::portable::data_dir().is_some()
+    std::env::var_os("CRATE_CONFIG_DIR").is_some_and(|d| !d.is_empty()) || rf_win::portable::data_dir().is_some()
 }
 
-/// Where add-ons were installed up to 1.3.0-beta.1: inside rustyfiles' own folder. What is still there is moved out by
+/// Where add-ons were installed up to 1.3.0-beta.1: inside Crate's own folder. What is still there is moved out by
 /// [`move_out_of_the_app_folder`]; until then it is used where it is.
 fn old_root() -> Option<PathBuf> {
     crate::settings::local_data_dir().map(|d| d.join("addons"))
@@ -146,7 +146,7 @@ const INSTALLED: &str = "installed.json";
 
 /// The add-ons that are programs of their own, with a window, and the name of their Start menu entry. Without one they were not
 /// found by a search in Start (Windows' or the Dock's), which reads the Start menu's shortcuts (2026-12-16). HyperDownload is not
-/// here: started on its own it has no window, its downloads show in rustyfiles.
+/// here: started on its own it has no window, its downloads show in Crate.
 const IN_START: [(&str, &str); 2] = [("inalterm", "inalterm"), ("hypertask", "HyperTask")];
 
 /// The user's Start menu programs folder.
@@ -237,7 +237,7 @@ pub(crate) fn dir_of(id: &str) -> Option<PathBuf> {
     Some(new)
 }
 
-/// Moves the add-ons still in rustyfiles' own folder out of it, to [`root`] (see there why). Blocking, a few renames: call it off
+/// Moves the add-ons still in Crate's own folder out of it, to [`root`] (see there why). Blocking, a few renames: call it off
 /// the interface thread. Gives the ids that were moved.
 ///
 /// An add-on that is running cannot be moved (Windows does not rename a folder whose program is open): it is left where it is,
@@ -255,7 +255,7 @@ pub fn move_out_of_the_app_folder() -> Vec<String> {
         let _ = std::fs::rename(old.join("logos"), new.join("logos"));
     }
     if !moved.is_empty() {
-        log::info!("add-ons: moved out of rustyfiles' own folder to {}: {}", new.display(), moved.join(", "));
+        log::info!("add-ons: moved out of Crate's own folder to {}: {}", new.display(), moved.join(", "));
         CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     moved
@@ -295,7 +295,7 @@ fn move_addons(old: &Path, new: &Path) -> Vec<String> {
                 let _ = std::fs::rename(to.join(&name), from.join(&name));
             }
             let _ = std::fs::remove_dir(&to);
-            log::info!("add-ons: {id} is in use, it stays in rustyfiles' own folder until a later start");
+            log::info!("add-ons: {id} is in use, it stays in Crate's own folder until a later start");
             continue;
         }
         // (the folder goes when nothing of it is left; the extension's folder keeps it otherwise)
@@ -329,7 +329,7 @@ const EXTENSION_DIR: &str = "extension";
 /// Where the browser extension of `id` is unpacked. ONE place for every version: a browser remembers an extension loaded by hand
 /// by its folder, so the folder must not move when the add-on is updated.
 pub fn extension_dir(id: &str) -> Option<PathBuf> {
-    // (an extension unpacked before the add-ons moved out of rustyfiles' folder stays there, where the browser knows it)
+    // (an extension unpacked before the add-ons moved out of Crate's folder stays there, where the browser knows it)
     if let Some(old) = old_root().map(|r| r.join(id).join(EXTENSION_DIR)).filter(|d| d.join("manifest.json").is_file())
         && dir_of(id).is_some()
     {
@@ -469,7 +469,7 @@ fn proxy_url(server: &str) -> Option<String> {
 
 /// Reads the list (blocking: call it off the UI thread).
 pub fn fetch_manifest() -> Result<Manifest, String> {
-    let from = std::env::var("RUSTYFILES_ADDONS_MANIFEST").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| MANIFEST_URL.to_string());
+    let from = std::env::var("CRATE_ADDONS_MANIFEST").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| MANIFEST_URL.to_string());
     serde_json::from_slice(&read_source(&from)?).map_err(|e| e.to_string())
 }
 
@@ -689,7 +689,7 @@ pub fn install(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn
 /// Removes `id` (its folder; its own data elsewhere stays).
 pub fn remove(id: &str) -> Result<(), String> {
     let dir = dir_of(id).ok_or("no folder for add-ons")?;
-    // (with its browser extension, which may still be in rustyfiles' own folder: see [`extension_dir`])
+    // (with its browser extension, which may still be in Crate's own folder: see [`extension_dir`])
     if let Some(old) = old_root().map(|r| r.join(id)).filter(|o| *o != dir && o.is_dir()) {
         let _ = std::fs::remove_dir_all(old);
     }
@@ -707,9 +707,9 @@ mod tests {
     #[test]
     fn a_start_entry_follows_the_add_on_and_leaves_other_shortcuts_alone() {
         use std::path::Path;
-        let ours = |p: &Path| p.starts_with(r"C:\a\rustyfiles-addons");
-        let v1 = Path::new(r"C:\a\rustyfiles-addons\inalterm\0.1.3\inalterm.exe");
-        let v2 = Path::new(r"C:\a\rustyfiles-addons\inalterm\0.1.4\inalterm.exe");
+        let ours = |p: &Path| p.starts_with(r"C:\a\crate-addons");
+        let v1 = Path::new(r"C:\a\crate-addons\inalterm\0.1.3\inalterm.exe");
+        let v2 = Path::new(r"C:\a\crate-addons\inalterm\0.1.4\inalterm.exe");
         let own = Path::new(r"D:\dev\inalterm\target\release\inalterm.exe");
         assert_eq!(super::start_entry_action(None, Some(v1), true, ours), Some(true), "installed, no entry: written");
         assert_eq!(super::start_entry_action(None, Some(v1), false, ours), None, "no desktop shortcut unless asked for");
@@ -724,8 +724,8 @@ mod tests {
     #[test]
     fn add_ons_live_beside_the_app_folder_and_a_test_copy_keeps_its_own() {
         use std::path::Path;
-        let base = Path::new(r"C:\Users\u\AppData\Local\rustyfiles");
-        assert_eq!(super::root_for(base, false), Path::new(r"C:\Users\u\AppData\Local\rustyfiles-addons"));
+        let base = Path::new(r"C:\Users\u\AppData\Local\Crate");
+        assert_eq!(super::root_for(base, false), Path::new(r"C:\Users\u\AppData\Local\crate-addons"));
         assert_eq!(super::root_for(base, true), base.join("addons"));
     }
 
@@ -733,7 +733,7 @@ mod tests {
     fn add_ons_move_out_whole_and_the_extension_stays() {
         let t = std::env::temp_dir().join(format!("rf-addons-move-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&t);
-        let (old, new) = (t.join("rustyfiles").join("addons"), t.join("rustyfiles-addons"));
+        let (old, new) = (t.join("Crate").join("addons"), t.join("crate-addons"));
         let term = old.join("inalterm");
         std::fs::create_dir_all(term.join("0.1.3")).unwrap();
         std::fs::write(term.join("0.1.3").join("inalterm.exe"), b"x").unwrap();
@@ -767,7 +767,7 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let t = std::env::temp_dir().join(format!("rf-addons-busy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&t);
-        let (old, new) = (t.join("rustyfiles").join("addons"), t.join("rustyfiles-addons"));
+        let (old, new) = (t.join("Crate").join("addons"), t.join("crate-addons"));
         let a = old.join("hypertask");
         std::fs::create_dir_all(a.join("2.0.0")).unwrap();
         std::fs::write(a.join("2.0.0").join("hypertask.exe"), b"x").unwrap();
@@ -806,24 +806,24 @@ mod tests {
         assert!(m.addons[1].experimental);
     }
 
-    /// The badge: a list that does not say who made an add-on means rustyfiles; "community" is read in any case; the author is kept.
+    /// The badge: a list that does not say who made an add-on means Crate; "community" is read in any case; the author is kept.
     #[test]
-    fn who_made_an_addon_defaults_to_rustyfiles() {
+    fn who_made_an_addon_defaults_to_crate() {
         let m: Manifest = serde_json::from_str(
             r#"{"addons":[{"id":"a","name":"A","version":"1.0.0","license":"MIT","source":"s"},
-                          {"id":"b","name":"B","version":"1.0.0","license":"MIT","source":"s","by":"rustyfiles"},
+                          {"id":"b","name":"B","version":"1.0.0","license":"MIT","source":"s","by":"Crate"},
                           {"id":"c","name":"C","version":"1.0.0","license":"MIT","source":"s","by":"Community","author":"chip"},
                           {"id":"d","name":"D","version":"1.0.0","license":"MIT","source":"s","by":"somebody new"}]}"#,
         )
         .unwrap();
         let made: Vec<Maker> = m.addons.iter().map(AddonInfo::maker).collect();
-        assert_eq!(made, [Maker::Rustyfiles, Maker::Rustyfiles, Maker::Community, Maker::Rustyfiles]);
+        assert_eq!(made, [Maker::Crate, Maker::Crate, Maker::Community, Maker::Crate]);
         assert_eq!(m.addons[2].author.as_deref(), Some("chip"));
         assert!(m.addons[0].author.is_none());
         // the real list says so for each of ours
         let real: Manifest = serde_json::from_slice(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../addons.json")).unwrap()).unwrap();
         // (a community add-on says "community" and names its author)
-        assert!(real.addons.iter().all(|a| a.by.as_deref() == Some("rustyfiles") || a.by.as_deref().is_some_and(|b| b.eq_ignore_ascii_case("community") && a.author.is_some())));
+        assert!(real.addons.iter().all(|a| a.by.as_deref() == Some("Crate") || a.by.as_deref().is_some_and(|b| b.eq_ignore_ascii_case("community") && a.author.is_some())));
     }
 
     #[test]
@@ -1011,8 +1011,8 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("rf-addons-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        // SAFETY of the env change: this test is the only one that reads RUSTYFILES_CONFIG_DIR in this module's tests
-        unsafe { std::env::set_var("RUSTYFILES_CONFIG_DIR", tmp.join("cfg")) };
+        // SAFETY of the env change: this test is the only one that reads CRATE_CONFIG_DIR in this module's tests
+        unsafe { std::env::set_var("CRATE_CONFIG_DIR", tmp.join("cfg")) };
         // a zip with the program in it
         let src = tmp.join("src");
         std::fs::create_dir_all(&src).unwrap();
@@ -1036,7 +1036,7 @@ mod tests {
         assert!(!root().unwrap().join("demo").join("0.1.0").exists());
         remove("demo").unwrap();
         assert!(installed("demo").is_none());
-        unsafe { std::env::remove_var("RUSTYFILES_CONFIG_DIR") };
+        unsafe { std::env::remove_var("CRATE_CONFIG_DIR") };
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

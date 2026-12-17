@@ -373,7 +373,7 @@ mod tests {
     fn the_shell_and_this_program_are_not_closed() {
         use super::{Locker, can_close};
         assert!(!can_close(&Locker { pid: 1234, name: "explorer.exe".into() }));
-        assert!(!can_close(&Locker { pid: std::process::id(), name: "rustyfiles.exe".into() }));
+        assert!(!can_close(&Locker { pid: std::process::id(), name: "crate.exe".into() }));
         assert!(can_close(&Locker { pid: 1234, name: "Code.exe".into() }));
     }
 }

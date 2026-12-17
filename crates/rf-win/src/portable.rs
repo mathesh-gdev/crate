@@ -5,12 +5,12 @@
 //! an update replaces `current\` and nothing else. So the data goes into `data\` beside `current\`: it moves with the folder (a USB
 //! stick, another PC) and survives updates.
 //!
-//! The first time the folder is made, the files the program had kept in `%APPDATA%\rustyfiles` until now (its settings, layouts,
+//! The first time the folder is made, the files the program had kept in `%APPDATA%\Crate` until now (its settings, layouts,
 //! sessions) are COPIED into it, so a portable copy that ran before keeps what it had. Folders (the file index, the jobs) are not
 //! copied: they are made again. Nothing is moved or deleted in AppData.
 //!
 //! Scoop (issue 459: an update from 1.0.3 to 1.0.4 "reset" the settings): it unpacks every version into a folder of its own,
-//! `scoop\apps\rustyfiles\<version>\`, so each version found no `data\` and started from AppData's old copy. When the folder has
+//! `scoop\apps\crate\<version>\`, so each version found no `data\` and started from AppData's old copy. When the folder has
 //! no settings yet, the newest `data\` of a sibling folder (the previous version's) is taken first. That also covers Scoop's
 //! `persist`, which hands a new version an empty `data\` the first time.
 
@@ -114,7 +114,7 @@ pub fn data_dir() -> Option<PathBuf> {
     .clone()
 }
 
-/// The portable copy's own launcher, `<root>\rustyfiles.exe`: Velopack's stub beside `current\`, which an update leaves where it is.
+/// The portable copy's own launcher, `<root>\crate.exe`: Velopack's stub beside `current\`, which an update leaves where it is.
 /// `None` for an installed copy, or a portable folder without one.
 pub fn launcher() -> Option<PathBuf> {
     data_dir()?;
@@ -126,7 +126,7 @@ pub fn launcher() -> Option<PathBuf> {
 /// Gives a window of the portable copy what the taskbar pins: the launcher ([`launcher`]), not the running program.
 ///
 /// WHY (issue 184: "with each update the pinning goes away", on the portable copy). A pinned window is pinned as its program,
-/// `current\rustyfiles.exe`; an update replaces `current\`, and Windows drops a pin whose file went away. The installed copy has
+/// `current\crate.exe`; an update replaces `current\`, and Windows drops a pin whose file went away. The installed copy has
 /// Velopack's Start menu shortcut, which the taskbar pins instead (same AppUserModelID); the portable copy has none. With the
 /// window's relaunch command set to the launcher, the pin is a shortcut to the launcher, which every update keeps.
 pub fn mark_window(hwnd: isize, app_id: &str) {

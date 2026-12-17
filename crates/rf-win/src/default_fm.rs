@@ -1,6 +1,6 @@
 //! "Set as default file manager" (Files' Advanced setting), per-user (HKCU only, no admin):
-//! folders and Win+E and the Recycle Bin and This PC open in rustyfiles. Same keys as Files' SetFilesAsDefault.reg. Archives
-//! are offered as an app registration (see `register_app`): the user picks rustyfiles for them
+//! folders and Win+E and the Recycle Bin and This PC open in Crate. Same keys as Files' SetFilesAsDefault.reg. Archives
+//! are offered as an app registration (see `register_app`): the user picks Crate for them
 //! in Windows' Default apps.
 //!
 //! The app must hand non-folder arguments (e.g. `::{CLSID}` shell namespaces like Control Panel)
@@ -13,14 +13,14 @@ const WIN_E_CLSID: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 /// The Recycle Bin and This PC classes. Their desktop icons run the open verb (issue 2577).
 const RECYCLE_BIN_CLSID: &str = r"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}";
 const THIS_PC_CLSID: &str = r"CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
-/// Shell classes whose open verb points at rustyfiles with a fixed shell name. The app maps
+/// Shell classes whose open verb points at Crate with a fixed shell name. The app maps
 /// each name to its own view.
 const SHELL_CLASS_VERBS: [(&str, &str); 2] = [
     (RECYCLE_BIN_CLSID, "shell:RecycleBinFolder"),
     (THIS_PC_CLSID, "shell:MyComputerFolder"),
 ];
 /// zip (CompressedFolder) and 7z, rar, tar, gz… (ArchiveFolder): their `open` verbs. Earlier
-/// versions pointed these at rustyfiles; no more: "Open with" then merged Windows' own handler
+/// versions pointed these at Crate; no more: "Open with" then merged Windows' own handler
 /// ("File Explorer") with ours into one entry with Explorer's name. Ours are removed.
 const ARCHIVE_VERBS: [&str; 2] = [r"CompressedFolder\shell\open", r"ArchiveFolder\shell\open"];
 
@@ -49,7 +49,7 @@ pub fn enable(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     register_app(exe, classes_root)
 }
 
-/// Archive types rustyfiles browses, offered in Windows' Default apps and "Open with". Which
+/// Archive types Crate browses, offered in Windows' Default apps and "Open with". Which
 /// app opens them is the user's choice (Windows keeps it signed; no program may set it).
 /// (Windows types a file by its last extension: a `.tar.gz` is a `.gz` to it.)
 pub const ARCHIVE_EXTS: [&str; 13] = [".zip", ".7z", ".rar", ".tar", ".tgz", ".txz", ".tzst", ".tbz2", ".tbz", ".gz", ".bz2", ".xz", ".zst"];
@@ -62,7 +62,7 @@ fn software_root(classes_root: &str) -> &str {
     classes_root.strip_suffix(r"\Classes").unwrap_or(classes_root)
 }
 
-/// Registers rustyfiles as an app that opens archives (Default Programs capabilities): it
+/// Registers Crate as an app that opens archives (Default Programs capabilities): it
 /// can then be picked in Settings → Default apps or "Open with → Always". Changes no default.
 pub fn register_app(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     let base = CURRENT_USER.create(classes_root)?;
@@ -219,7 +219,7 @@ fn backup_key(classes_root: &str) -> String {
 }
 
 /// Puts our command in the place of another program's folder handler (`Directory\shell`), keeping its values to be put back by
-/// [`disable`]. This is what the "use rustyfiles anyway" choice does.
+/// [`disable`]. This is what the "use Crate anyway" choice does.
 pub fn take_over_folders(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     let base = CURRENT_USER.create(classes_root)?;
     let shell = base.create(r"Directory\shell")?;
@@ -325,10 +325,10 @@ pub fn should_forward_to_explorer(arg: &str) -> bool {
 /// Opens a place of the shell (`::{CLSID}`, `shell:...`: Control Panel, Fonts, Credential Manager) in File Explorer through
 /// Explorer's own "open in new window" verb, whose handler is Explorer's and never ours. True when Windows took it.
 ///
-/// WHY (issue 2273: with rustyfiles as the default file manager, Control Panel and its pages opened only every other time). They
+/// WHY (issue 2273: with Crate as the default file manager, Control Panel and its pages opened only every other time). They
 /// were handed back as `explorer.exe ::{CLSID}`; with Explorer as the shell that comes back through `Folder\shell\open`, which
 /// is ours, and the loop guard then dropped it. Measured here: three opens of Control Panel through this verb, three windows, and
-/// rustyfiles never called.
+/// Crate never called.
 pub fn open_place_in_explorer(arg: &str) -> bool {
     use windows::Win32::UI::Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
     use windows::core::{PCWSTR, w};
@@ -356,7 +356,7 @@ pub fn is_shell_place(arg: &str) -> bool {
 /// argument we hand to it can come straight back (a server root like `\\nas`, a folder that
 /// looked like a file). Forwards are remembered for a few seconds to break such a loop.
 fn forward_log() -> std::path::PathBuf {
-    std::env::temp_dir().join("rustyfiles-forward.txt")
+    std::env::temp_dir().join("crate-forward.txt")
 }
 
 fn now_ms() -> u128 {
@@ -393,7 +393,7 @@ mod tests {
     /// Issue (Discord, 2026-11-29): another file manager's `Directory\shell\open` is seen, taken over with a backup, and given back.
     #[test]
     fn another_programs_folder_handler_is_seen_taken_over_and_given_back() {
-        let root = format!(r"Software\rustyfiles-test-handler-{}\Classes", std::process::id());
+        let root = format!(r"Software\crate-test-handler-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         assert_eq!(other_folder_handler(&root), None, "nothing there");
         base.create(r"Directory\shell").unwrap().set_string("", "open").unwrap();

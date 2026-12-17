@@ -1,5 +1,5 @@
-//! Finding the other devices: every running rustyfiles advertises itself over mDNS / DNS-SD (the way printers and AirPlay do) as
-//! `<device id>._rustyfiles._udp.local.` and browses for the others. No server, no account. The port is shared with the system's own
+//! Finding the other devices: every running Crate advertises itself over mDNS / DNS-SD (the way printers and AirPlay do) as
+//! `<device id>._crate._udp.local.` and browses for the others. No server, no account. The port is shared with the system's own
 //! responder where there is one (mDNSResponder on macOS, Windows' own on Windows): the library binds 5353 with address reuse.
 
 use std::collections::HashMap;

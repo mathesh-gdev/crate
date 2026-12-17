@@ -1,11 +1,11 @@
-// The version resource of rustyfiles-elevated.exe (code signing checks it: every signed file names the product and its version).
+// The version resource of crate-elevated.exe (code signing checks it: every signed file names the product and its version).
 fn main() {
     #[cfg(windows)]
-    version_resource("Crate helper for administrator jobs", "rustyfiles-elevated.exe");
+    version_resource("Crate helper for administrator jobs", "crate-elevated.exe");
 }
 
 /// The version resource (Properties > Details, and what code signing checks: every signed file names the product and its version).
-/// Written into OUT_DIR with the crate's version, as rf-app does for rustyfiles.exe.
+/// Written into OUT_DIR with the crate's version, as rf-app does for crate.exe.
 #[cfg(windows)]
 fn version_resource(description: &str, file: &str) {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
@@ -19,5 +19,5 @@ fn version_resource(description: &str, file: &str) {
     let path = out.join("version.rc");
     std::fs::write(&path, rc).expect("write version.rc");
     // (the program only, not the library other crates link)
-    embed_resource::compile_for(&path, ["rustyfiles-elevated"], embed_resource::NONE).manifest_optional().expect("embed the version resource");
+    embed_resource::compile_for(&path, ["crate-elevated"], embed_resource::NONE).manifest_optional().expect("embed the version resource");
 }

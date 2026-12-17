@@ -1,4 +1,4 @@
-//! Inside the calling app: hand the request to rustyfiles and wait for the answer without
+//! Inside the calling app: hand the request to Crate and wait for the answer without
 //! freezing the app (its messages keep being pumped while the user picks).
 
 use std::ffi::c_void;
@@ -20,10 +20,10 @@ use windows::core::{HSTRING, PCWSTR};
 
 use crate::proto::{Request, Response};
 
-/// How long rustyfiles may take to pick up the request (a cold start is well under a second).
+/// How long Crate may take to pick up the request (a cold start is well under a second).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// The folder this DLL was loaded from (rustyfiles.exe sits next to it).
+/// The folder this DLL was loaded from (crate.exe sits next to it).
 fn own_dir() -> Option<PathBuf> {
     unsafe {
         let mut m = HMODULE::default();
@@ -162,7 +162,7 @@ fn client_image(pipe: HANDLE) -> Option<PathBuf> {
 }
 
 /// Whether two paths name one file. Each is resolved first: Windows gives the client's image with every junction resolved, while the
-/// sidecar file keeps the path rustyfiles was started from, and a Scoop install starts it through `scoop\apps\rustyfiles\current`, a
+/// sidecar file keeps the path Crate was started from, and a Scoop install starts it through `scoop\apps\crate\current`, a
 /// junction to the version's folder, so the two spellings never matched and every app got Windows' own dialog (issue 2173).
 fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     let plain = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().trim_start_matches(r"\\?\").to_string();
@@ -191,7 +191,7 @@ mod tests {
     }
 }
 
-/// Asks rustyfiles. `None`: it couldn't be reached or broke off (the caller shows Windows'
+/// Asks Crate. `None`: it couldn't be reached or broke off (the caller shows Windows'
 /// own dialog instead).
 pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
     static N: AtomicU32 = AtomicU32::new(0);
@@ -223,7 +223,7 @@ pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
             return None;
         }
         let event = Handle(CreateEventW(None, true, false, None).ok()?);
-        // rustyfiles' window has to come to the front over this app
+        // Crate's window has to come to the front over this app
         let _ = AllowSetForegroundWindow(ASFW_ANY);
         if let Err(e) = std::process::Command::new(&exe).args(["--pick", &name]).spawn() {
             crate::log(&format!("pick: can't start {}: {e}", exe.display()));

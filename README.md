@@ -59,4 +59,4 @@ All builds are compiled automatically in GitHub Actions (zero local build setup 
 
 ## License
 
-MIT License. Based on [`gelenmedya/rustyfiles`](https://github.com/gelenmedya/rustyfiles) with additional Crate copyright and modifications in [LICENSE](LICENSE).
+MIT License. Based on [`mathesh-gdev/crate`](https://github.com/mathesh-gdev/crate) with additional Crate copyright and modifications in [LICENSE](LICENSE).

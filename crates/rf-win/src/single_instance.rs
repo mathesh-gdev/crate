@@ -18,7 +18,7 @@ use crate::wide::wide;
 /// named PIPE lives in one namespace for the whole machine: two sessions of one user name (the console and a remote one, fast user
 /// switching) would find each other's pipe, and a second `--dock` or `--shell` in session 2 would greet (and a `stop` would end) the
 /// first one in session 1. The shell host is the one group that must be right here, because it can be somebody's whole desktop; the
-/// others keep their names so that a copy of rustyfiles from before this change is still found by a newer one.
+/// others keep their names so that a copy of Crate from before this change is still found by a newer one.
 ///
 /// The FIRST interactive session (0 and 1: the console of a single-user PC) keeps the name it always had, with no session in it, for
 /// the same reason: after an update the old main app that is still running sends `stop`, `reload` and `ping` to the name it knows, and
@@ -37,7 +37,7 @@ pub fn session_id() -> u32 {
     if unsafe { ProcessIdToSessionId(GetCurrentProcessId(), &mut id) }.is_ok() { id } else { 0 }
 }
 
-/// (kilit adı, boru adı) bir uygulama için: rustyfiles ve DirectLook ayrı örnek gruplarıdır.
+/// (kilit adı, boru adı) bir uygulama için: Crate ve DirectLook ayrı örnek gruplarıdır.
 pub(crate) fn names_for(app: &str) -> (String, String) {
     names_in_session(app, session_id())
 }
@@ -47,8 +47,8 @@ fn names_in_session(app: &str, session: u32) -> (String, String) {
     let user = std::env::var("USERNAME").unwrap_or_else(|_| "user".into());
     // A separate settings folder (tests, portable copies) is a separate instance group:
     // its second launch must not land in the user's everyday window. A portable copy has its own folder without the variable
-    // (discussion 1208: started while the installed rustyfiles ran, it opened in the installed one's window).
-    let dir = std::env::var_os("RUSTYFILES_CONFIG_DIR").or_else(|| crate::portable::data_dir().map(|d| d.into_os_string()));
+    // (discussion 1208: started while the installed Crate ran, it opened in the installed one's window).
+    let dir = std::env::var_os("CRATE_CONFIG_DIR").or_else(|| crate::portable::data_dir().map(|d| d.into_os_string()));
     let suffix = match dir {
         Some(dir) => {
             use std::hash::{Hash, Hasher};
@@ -148,7 +148,7 @@ pub fn runs_elevated_elsewhere(app: &str) -> bool {
     refused
 }
 
-/// Another `rustyfiles.exe` of this very program, in this session, runs elevated while this process does not. A scan of the process
+/// Another `crate.exe` of this very program, in this session, runs elevated while this process does not. A scan of the process
 /// list: asked only when the hand-over found nobody to talk to.
 pub fn elevated_copy_runs() -> bool {
     !elevation_of(None).unwrap_or(false) && same_program_runs_elevated()
@@ -283,11 +283,11 @@ pub fn acquire(message: &str) -> Role {
     acquire_app(&instance_name(), message)
 }
 
-/// "rustyfiles", or "rustyfiles-NAME" with `RUSTYFILES_INSTANCE=NAME`: a copy that is a single
+/// "crate", or "crate-NAME" with `CRATE_INSTANCE=NAME`: a copy that is a single
 /// instance of its own (the speed test's "already running" copy) and never forwards to, or
 /// receives from, the user's.
 pub fn instance_name() -> String {
-    match std::env::var("RUSTYFILES_INSTANCE") {
+    match std::env::var("CRATE_INSTANCE") {
         Ok(n) if !n.is_empty() => format!("crate-{n}"),
         _ => "crate".to_string(),
     }
@@ -360,7 +360,7 @@ fn send(pipe: &str, message: &str) -> bool {
 
 /// Serves the pipe on a background thread; each received line is passed to `on_message`.
 pub fn serve(on_message: impl Fn(String) + Send + Sync + 'static) {
-    // the pipe of the group the mutex was taken in (`acquire` uses `instance_name`): with RUSTYFILES_INSTANCE set, a copy used to
+    // the pipe of the group the mutex was taken in (`acquire` uses `instance_name`): with CRATE_INSTANCE set, a copy used to
     // take the mutex of its own group and serve the pipe of the user's everyday one
     serve_app(&instance_name(), on_message)
 }

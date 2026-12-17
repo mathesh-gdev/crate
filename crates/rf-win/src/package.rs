@@ -35,9 +35,9 @@ pub fn store_update_available() -> anyhow::Result<bool> {
     Ok(updates.Size()? > 0)
 }
 
-/// The path other programs and Windows are given to start rustyfiles: the registry (default file manager, Start with Windows),
+/// The path other programs and Windows are given to start Crate: the registry (default file manager, Start with Windows),
 /// jump lists, the Open/Save dialog's DLL and the browser add-on's host. For a packaged copy that is the app execution alias
-/// (`%LOCALAPPDATA%\Microsoft\WindowsApps\rustyfiles.exe`, AppxManifest.xml): the package's own folder under WindowsApps
+/// (`%LOCALAPPDATA%\Microsoft\WindowsApps\crate.exe`, AppxManifest.xml): the package's own folder under WindowsApps
 /// changes with every Store update, and other programs may not start an exe there by its path. Anything else: `exe` itself.
 pub fn launch_path(exe: &std::path::Path) -> std::path::PathBuf {
     if is_packaged()

@@ -68,17 +68,18 @@ jobs:
       - name: Run workspace library tests
         run: cargo test --profile fast --workspace --exclude rf-android-bridge --lib --no-fail-fast
 
-      - name: Build Crate executable
-        run: cargo build ${{ steps.profile.outputs.cargo_args }} -p rf-app
+      - name: Build Crate executables and helpers
+        run: cargo build ${{ steps.profile.outputs.cargo_args }} -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher -p rf-shellguard
 
       - name: Stage dist/ artifacts
         shell: pwsh
         run: |
           $out = '${{ steps.profile.outputs.out_dir }}'
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "$out/crate.exe" dist/
-          if (Test-Path "$out/directlook.exe") {
-            Copy-Item "$out/directlook.exe" dist/
+          foreach ($bin in 'crate.exe', 'directlook.exe', 'crate-shellguard.exe', 'crate-elevated.exe') {
+            if (Test-Path "$out/$bin") {
+              Copy-Item "$out/$bin" dist/
+            }
           }
           Get-ChildItem "$out/*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
             Copy-Item $_.FullName dist/

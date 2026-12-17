@@ -1,6 +1,6 @@
 /// "b241ace" (plus "+" when the tree had uncommitted changes) and a time, shown next to the
 /// version so every copy says which code it is. The time is the commit's, so the stamp only
-/// changes with a commit or a checkout; RUSTYFILES_STAMP_BUILD=1 stamps the build time instead.
+/// changes with a commit or a checkout; CRATE_STAMP_BUILD=1 stamps the build time instead.
 ///
 /// Git runs with --no-optional-locks: a plain `git status` rewrites .git/index, and anything
 /// watching it (as this script used to) then rebuilt rf-app on every build.
@@ -17,14 +17,14 @@ fn build_info() {
     let hash = git(&["rev-parse", "--short=7", "HEAD"]).unwrap_or_else(|| "unknown".into());
     let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());
     let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let secs = if std::env::var_os("RUSTYFILES_STAMP_BUILD").is_some() {
+    let secs = if std::env::var_os("CRATE_STAMP_BUILD").is_some() {
         now()
     } else {
         git(&["log", "-1", "--format=%ct"]).and_then(|s| s.parse().ok()).unwrap_or_else(now)
     };
-    println!("cargo:rustc-env=RUSTYFILES_COMMIT={hash}{}", if dirty { "+" } else { "" });
-    println!("cargo:rustc-env=RUSTYFILES_BUILT={secs}");
-    println!("cargo:rerun-if-env-changed=RUSTYFILES_STAMP_BUILD");
+    println!("cargo:rustc-env=CRATE_COMMIT={hash}{}", if dirty { "+" } else { "" });
+    println!("cargo:rustc-env=CRATE_BUILT={secs}");
+    println!("cargo:rerun-if-env-changed=CRATE_STAMP_BUILD");
     // a new commit or a checkout rebuilds the stamp: HEAD, the branch it points at, packed refs
     // (refs live in the common dir when this is a worktree)
     if let Some(dir) = git(&["rev-parse", "--git-dir"]) {
@@ -60,7 +60,7 @@ fn locales() {
         .collect();
     found.sort();
     // A `static`, not a `const`: a const is written out again where it is used, and the release build came to hold every translation
-    // twice (6.8 MB more in rustyfiles.exe and in directlook.exe, seen in 0.9.8 against 0.9.4, and a start some 14 ms longer: issue 289).
+    // twice (6.8 MB more in crate.exe and in directlook.exe, seen in 0.9.8 against 0.9.4, and a start some 14 ms longer: issue 289).
     let mut out = String::from("pub static LOCALES: &[(&str, &str)] = &[\n");
     for (code, path) in &found {
         out += &format!("    ({code:?}, include_str!({:?})),\n", path.display().to_string());
@@ -116,7 +116,7 @@ fn main() {
         let _ = std::fs::create_dir_all(&out_resources);
         let _ = std::fs::create_dir_all(&out_assets);
         let crate_ico = dir.join("resources/crate.ico");
-        let fallback_ico = dir.join("assets/rustyfiles.ico");
+        let fallback_ico = dir.join("assets/directlook.ico");
         if crate_ico.exists() {
             let _ = std::fs::copy(&crate_ico, out_resources.join("crate.ico"));
         } else {

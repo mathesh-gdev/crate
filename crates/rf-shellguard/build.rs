@@ -1,11 +1,11 @@
-// The version resource of rustyfiles-shellguard.exe.
+// The version resource of crate-shellguard.exe.
 fn main() {
     #[cfg(windows)]
-    version_resource("Crate shell guard", "rustyfiles-shellguard.exe");
+    version_resource("Crate shell guard", "crate-shellguard.exe");
 }
 
 /// The version resource (Properties > Details, and what code signing checks: every signed file names the product and its version).
-/// Written into OUT_DIR with the crate's version, as rf-app does for rustyfiles.exe.
+/// Written into OUT_DIR with the crate's version, as rf-app does for crate.exe.
 #[cfg(windows)]
 fn version_resource(description: &str, file: &str) {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
@@ -19,5 +19,5 @@ fn version_resource(description: &str, file: &str) {
     let path = out.join("version.rc");
     std::fs::write(&path, rc).expect("write version.rc");
     // (the program only, not the library other crates link)
-    embed_resource::compile_for(&path, ["rustyfiles-shellguard"], embed_resource::NONE).manifest_optional().expect("embed the version resource");
+    embed_resource::compile_for(&path, ["crate-shellguard"], embed_resource::NONE).manifest_optional().expect("embed the version resource");
 }

@@ -1,4 +1,4 @@
-//! rustyfiles-shellguard.exe. See the library's docs and `cli.rs` for the command line.
+//! crate-shellguard.exe. See the library's docs and `cli.rs` for the command line.
 //!
 //! Built for the Windows subsystem: when Winlogon starts it as the shell there must be no console
 //! window. Text output (`--dry-run`, `--check`, errors) goes through `win::console`.
@@ -50,7 +50,7 @@ fn main() -> ExitCode {
     let args = match cli::parse(std::env::args_os().skip(1)) {
         Ok(a) => a,
         Err(e) => {
-            let _ = writeln!(console::out(), "rustyfiles-shellguard: {e}");
+            let _ = writeln!(console::out(), "crate-shellguard: {e}");
             return ExitCode::from(2);
         }
     };
@@ -58,7 +58,7 @@ fn main() -> ExitCode {
     if args.mode == Mode::Check {
         let dir = paths::state_dir(args.state_dir.as_deref(), &|k| std::env::var_os(k));
         let state = ShellStateFile::peek(&statefile::path_in(&dir));
-        let _ = writeln!(console::out(), "rustyfiles-shellguard {} ok (state file: {:?})", env!("CARGO_PKG_VERSION"), state.status);
+        let _ = writeln!(console::out(), "crate-shellguard {} ok (state file: {:?})", env!("CARGO_PKG_VERSION"), state.status);
         return ExitCode::SUCCESS;
     }
 

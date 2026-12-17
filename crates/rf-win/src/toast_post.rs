@@ -1,7 +1,7 @@
 //! Our own toast notifications (Ferry's questions and arrivals). `toasts` reads other programs' notifications; this module posts ours.
 //!
 //! Windows shows a toast only for an AppUserModelID that a Start menu shortcut carries: the installed app has one (Velopack's
-//! shortcut, `velopack.rustyfiles`), a build run from the source tree has none, and then [`show`] fails and the caller asks in a
+//! shortcut, `velopack.Crate`), a build run from the source tree has none, and then [`show`] fails and the caller asks in a
 //! window of its own instead. It fails too when the user turned notifications off for us or altogether.
 //!
 //! The buttons' answers come back through the toast's Activated event while this process runs. There is no COM activator, so a

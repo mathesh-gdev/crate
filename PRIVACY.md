@@ -1,6 +1,6 @@
 # Privacy policy
 
-rustyfiles has no telemetry, no analytics, no crash reporting and no accounts. It does not collect, store or send any information about
+Crate has no telemetry, no analytics, no crash reporting and no accounts. It does not collect, store or send any information about
 you, your files or how you use it.
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person
@@ -25,8 +25,8 @@ When one of the connections above is used, that service's own privacy policy app
 
 ## Uninstalling
 
-rustyfiles is removed with Windows Settings › Apps › Installed apps › rustyfiles › Uninstall (or `scoop uninstall rustyfiles` for the
-Scoop copy). Your settings stay in `%APPDATA%\rustyfiles` until you delete that folder. Anything rustyfiles changed in
+Crate is removed with Windows Settings › Apps › Installed apps › Crate › Uninstall (or `scoop uninstall Crate` for the
+Scoop copy). Your settings stay in `%APPDATA%\Crate` until you delete that folder. Anything Crate changed in
 Windows on your request (default file manager, Open / Save dialogs, the Dock) is given back when you turn it off in Settings.
 
-Questions: open an issue at https://github.com/gelenmedya/rustyfiles/issues.
+Questions: open an issue at https://github.com/mathesh-gdev/crate/issues.

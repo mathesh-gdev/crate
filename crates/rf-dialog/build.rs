@@ -3,7 +3,7 @@
 // branch ref are watched instead of the index (watching the index rebuilt this on every build).
 fn main() {
     #[cfg(windows)]
-    version_resource("Crate Open and Save dialogs", "rustyfiles_dialog.dll");
+    version_resource("Crate Open and Save dialogs", "crate_dialog.dll");
     let git = |args: &[&str]| {
         std::process::Command::new("git")
             .arg("--no-optional-locks")
@@ -15,7 +15,7 @@ fn main() {
     };
     let hash = git(&["rev-parse", "--short=7", "HEAD"]).unwrap_or_else(|| "unknown".into());
     let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());
-    println!("cargo:rustc-env=RUSTYFILES_COMMIT={hash}{}", if dirty { "+" } else { "" });
+    println!("cargo:rustc-env=CRATE_COMMIT={hash}{}", if dirty { "+" } else { "" });
     if let Some(dir) = git(&["rev-parse", "--git-dir"]) {
         println!("cargo:rerun-if-changed={dir}/HEAD");
     }
@@ -32,7 +32,7 @@ fn main() {
 }
 
 /// The version resource (Properties > Details, and what code signing checks: every signed file names the product and its version).
-/// Written into OUT_DIR with the crate's version, as rf-app does for rustyfiles.exe.
+/// Written into OUT_DIR with the crate's version, as rf-app does for crate.exe.
 #[cfg(windows)]
 fn version_resource(description: &str, file: &str) {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
@@ -45,7 +45,7 @@ fn version_resource(description: &str, file: &str) {
     );
     let path = out.join("version.rc");
     std::fs::write(&path, rc).expect("write version.rc");
-    // (the DLL only: `compile` also linked it into rustyfiles.exe, which depends on this crate and has a version resource of its own,
+    // (the DLL only: `compile` also linked it into crate.exe, which depends on this crate and has a version resource of its own,
     // and the two collided: LNK1123)
     embed_resource::compile_for_cdylib(&path, embed_resource::NONE).manifest_optional().expect("embed the version resource");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {

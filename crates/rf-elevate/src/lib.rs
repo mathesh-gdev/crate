@@ -1,12 +1,12 @@
-//! rustyfiles' helper for the jobs that need administrator rights.
+//! Crate's helper for the jobs that need administrator rights.
 //!
 //! WHY ONE HELPER BEHIND ONE SWITCH: some features need administrator rights (reading a drive's file table for fast scans, the
 //! Open/Save window in elevated programs, the shortcuts shared by all users...). The user decided on one switch in Settings, off by
-//! default: off, rustyfiles never asks for administrator rights; on, Windows asks once and every such feature works from then on
+//! default: off, Crate never asks for administrator rights; on, Windows asks once and every such feature works from then on
 //! (design: notes/design/2026-12-05-yonetici-anahtari.md).
 //!
 //! HOW "ONCE" STAYS SAFE: "once" means a scheduled task that runs this helper with the highest rights whenever the app asks, without
-//! asking again. rustyfiles itself lies in the user's own folder (`%LOCALAPPDATA%\rustyfiles`), where every program of the user can
+//! asking again. Crate itself lies in the user's own folder (`%LOCALAPPDATA%\Crate`), where every program of the user can
 //! write: a task that ran a file from there would let any of them become administrator by replacing that file. So
 //! 1. the switch's one prompt copies this helper into Program Files, where only administrators write, and the task runs that copy only;
 //! 2. the helper does named, narrow jobs only, each checked here ([`Request::parse`]), never a command line or a path of the caller's
@@ -36,8 +36,8 @@ pub mod mft;
 /// 7: the `usbstop` and `usbresume` requests (force-stopping an in-use USB drive and bringing it back, #3065).
 pub const HELPER_VERSION: u32 = 7;
 
-/// The helper's file name, beside `rustyfiles.exe` in the app's folder and in Program Files.
-pub const EXE_NAME: &str = "rustyfiles-elevated.exe";
+/// The helper's file name, beside `crate.exe` in the app's folder and in Program Files.
+pub const EXE_NAME: &str = "crate-elevated.exe";
 
 /// The folder in Program Files that holds the copy the task runs.
 pub const INSTALL_DIR_NAME: &str = "crate-helper";
@@ -533,10 +533,10 @@ mod tests {
 
     #[test]
     fn the_task_runs_the_program_files_copy_with_serve_for_that_user_only() {
-        let x = task_xml(SID, r"C:\Program Files\rustyfiles-helper\rustyfiles-elevated.exe");
+        let x = task_xml(SID, r"C:\Program Files\crate-helper\crate-elevated.exe");
         assert!(x.contains(&format!("<UserId>{SID}</UserId>")));
         assert!(x.contains("<RunLevel>HighestAvailable</RunLevel>"));
-        assert!(x.contains(r"<Command>C:\Program Files\rustyfiles-helper\rustyfiles-elevated.exe</Command>"));
+        assert!(x.contains(r"<Command>C:\Program Files\crate-helper\crate-elevated.exe</Command>"));
         assert!(x.contains("<Arguments>serve</Arguments>"));
         assert!(!x.contains("<Triggers>"), "only started by the app");
         // a path can't break out of the XML

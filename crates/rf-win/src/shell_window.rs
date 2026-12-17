@@ -1,4 +1,4 @@
-//! "Open the folder and select this file" from other apps while rustyfiles is the default file
+//! "Open the folder and select this file" from other apps while Crate is the default file
 //! manager: `SHOpenFolderAndSelectItems`, what Telegram's and the browsers' "Show in folder" call.
 //!
 //! Windows opens the folder through the folder verb we took over, so the file to select never
@@ -296,7 +296,7 @@ impl IShellView_Impl for ShellWindow_Impl {
 
 /// Registers a shell window for `folder` on this thread and waits up to `wait` for the shell to
 /// ask for an item to be selected there: that item's path. Blocking (a message loop); call it
-/// on a thread of its own, right when rustyfiles is started on a folder.
+/// on a thread of its own, right when Crate is started on a folder.
 pub fn wait_for_select(folder: &Path, wait: Duration) -> Option<PathBuf> {
     unsafe {
         let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();

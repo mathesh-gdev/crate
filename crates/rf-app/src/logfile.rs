@@ -1,6 +1,6 @@
 //! The log file: what the app logs (warnings and errors unless `RUST_LOG` says otherwise) goes
-//! to `rustyfiles.log` in the settings folder as well as to stderr, which a release build has
-//! none of. The file is kept small: at 1 MB it becomes `rustyfiles.log.old` (replacing the
+//! to `crate.log` in the settings folder as well as to stderr, which a release build has
+//! none of. The file is kept small: at 1 MB it becomes `crate.log.old` (replacing the
 //! previous one) and a new file starts.
 
 use std::fs::{File, OpenOptions};
@@ -17,7 +17,7 @@ pub fn path() -> Option<PathBuf> {
 
 /// The file whose first line is the log filter when `RUST_LOG` is not set (`rf_app::dock=debug` and the like). WHY A FILE: the shell
 /// host is started by the guard, which passes no `RUST_LOG` of ours, so a detailed log of the Windows shell needed a sign-out with the
-/// variable set system-wide. `rustyfiles --shell-restart --log=<filter>` writes it and restarts the host; `--log=off` removes it.
+/// variable set system-wide. `Crate --shell-restart --log=<filter>` writes it and restarts the host; `--log=off` removes it.
 const FILTER_FILE: &str = "log-filter.txt";
 
 /// The filter from [`FILTER_FILE`]: its first line that is not empty and not a `#` comment, at most 500 characters.
@@ -44,7 +44,7 @@ pub fn set_filter_override(filter: &str) -> std::io::Result<()> {
     std::fs::write(file, format!("{filter}\n"))
 }
 
-/// Writes to stderr and to the log file. Lines are appended whole, so several rustyfiles
+/// Writes to stderr and to the log file. Lines are appended whole, so several Crate
 /// processes can share the file.
 pub struct Tee {
     file: Option<File>,
