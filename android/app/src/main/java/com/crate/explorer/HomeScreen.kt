@@ -47,7 +47,7 @@ internal fun HomeScreen(
     )
     LaunchedEffect(Unit) { model.refreshVolumes() }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().widthIn(max = 900.dp),
+        modifier = Modifier.widthIn(max = 900.dp).fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp)
     ) {

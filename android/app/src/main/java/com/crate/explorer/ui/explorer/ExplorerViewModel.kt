@@ -458,25 +458,41 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun extractArchiveEntry(paneIndex: Int, entry: FileEntry, toOppositePane: Boolean) {
+        extractFiles(paneIndex, listOf(entry.path), toOppositePane)
+    }
+
+    fun extractSelection(paneIndex: Int, toOppositePane: Boolean) {
+        val tab = paneOf(paneIndex).activeTab
+        val selected = tab.entries.filter { it.id in tab.selectedIds }
+        if (selected.any { it.isDir }) {
+            postMessage("Open the folder and select the files to extract")
+            return
+        }
+        extractFiles(paneIndex, selected.map { it.path }, toOppositePane)
+    }
+
+    private fun extractFiles(paneIndex: Int, paths: List<String>, toOppositePane: Boolean) {
+        if (paths.isEmpty()) return
         val loc = paneOf(paneIndex).activeTab.location as? PaneLocation.ArchiveVirtualDir ?: return
         val destPath = if (toOppositePane) {
-            (paneOf(1 - paneIndex).activeTab.location as? PaneLocation.LocalDir)?.path ?: loc.returnLocalPath
+            (paneOf(1 - paneIndex).activeTab.location as? PaneLocation.LocalDir)?.path
+                ?: return postMessage("Open a local folder in the other pane first")
         } else {
             loc.returnLocalPath
         }
-        _state.update { it.copy(busyOverlayMessage = "Extracting ${entry.name}…") }
+        _state.update { it.copy(busyOverlayMessage = "Extracting ${paths.size} file(s)…") }
         viewModelScope.launch(Dispatchers.IO) {
             val res = runCatching {
                 CrateRustBridge.extractArchive(
                     archivePath = loc.hostArchivePath,
                     destDir = destPath,
-                    onlyEntries = listOf(entry.path),
+                    onlyEntries = paths,
                     password = loc.password
                 )
             }
             _state.update { it.copy(busyOverlayMessage = null) }
             res.onSuccess {
-                postMessage("Extracted ${entry.name} to ${File(destPath).name}")
+                postMessage("Extracted ${paths.size} file(s) to ${File(destPath).name}")
                 refreshPane(0)
                 refreshPane(1)
             }.onFailure { err ->
@@ -677,10 +693,11 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         } else {
             curLoc?.path ?: File(archiveEntry.path).parent ?: defaultRoot
         }
-        val outDir = File(destPath, File(archiveEntry.name).nameWithoutExtension).apply { mkdirs() }
+        val outDir = File(destPath, File(archiveEntry.name).nameWithoutExtension)
         _state.update { it.copy(busyOverlayMessage = "Extracting ${archiveEntry.name}…") }
         viewModelScope.launch(Dispatchers.IO) {
             val res = runCatching {
+                outDir.mkdirs()
                 CrateRustBridge.extractArchive(archiveEntry.path, outDir.absolutePath, password = password)
             }
             _state.update { it.copy(busyOverlayMessage = null) }
@@ -1021,17 +1038,17 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         if (nearbyBridge != null || lanStarting) return
         lanStarting = true
         val app = getApplication<Application>()
-        val stateDir = File(app.filesDir, "nearby_state").apply { mkdirs() }.absolutePath
-        val preferredInbox = File(defaultRoot, "Download/Crate")
-        val inboxDir = if (preferredInbox.exists() || preferredInbox.mkdirs()) {
-            preferredInbox.absolutePath
-        } else {
-            File(app.getExternalFilesDir("Inbox") ?: app.filesDir, "Crate").apply { mkdirs() }.absolutePath
-        }
         CrateTransferService.update(app, "Crate Ferry LAN", "Listening on _crate._udp.local.")
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                val stateDir = File(app.filesDir, "nearby_state").apply { mkdirs() }.absolutePath
+                val preferredInbox = File(defaultRoot, "Download/Crate")
+                val inboxDir = if (preferredInbox.exists() || preferredInbox.mkdirs()) {
+                    preferredInbox.absolutePath
+                } else {
+                    File(app.getExternalFilesDir("Inbox") ?: app.filesDir, "Crate").apply { mkdirs() }.absolutePath
+                }
                 val bridge = CrateRustBridge.startLanNode(
                     deviceName = deviceName.ifBlank { "Crate Android" },
                     stateDir = stateDir,

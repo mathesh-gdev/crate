@@ -1,13 +1,5 @@
 package com.crate.explorer
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material3.*
-import androidx.compose.foundation.layout.*
-import com.crate.explorer.ui.theme.Appearance
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,57 +9,33 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +46,7 @@ import com.crate.explorer.data.storage.formatBytes
 import com.crate.explorer.ui.explorer.DualPaneScreen
 import com.crate.explorer.ui.explorer.ExplorerViewModel
 import com.crate.explorer.ui.network.NetworkScreen
-import com.crate.explorer.ui.theme.CrateColors
+import com.crate.explorer.ui.theme.Appearance
 import com.crate.explorer.ui.theme.CrateTheme
 import com.crate.explorer.ui.theme.CrateThemeTokens
 import com.crate.explorer.ui.transfer.TransferScreen
@@ -200,8 +168,12 @@ class MainActivity : ComponentActivity() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (currentNav == 3) {
-                                        Icon(Icons.Outlined.Folder, null, tint = colors.accent, modifier = Modifier.size(30.dp))
-                                        Spacer(Modifier.width(10.dp))
+                                        androidx.compose.foundation.Image(
+                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_fg),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                        Spacer(Modifier.width(2.dp))
                                     }
                                     Text(
                                         if (currentNav == 3) "Crate" else destinations.first { it.first == currentNav }.second,
@@ -306,7 +278,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            Box(modifier = Modifier.weight(1f)) {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                 when (currentNav) {
                                     3 -> HomeScreen(
                                         uiState, viewModel,

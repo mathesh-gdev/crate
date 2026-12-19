@@ -1,6 +1,11 @@
 package com.crate.explorer.ui.network
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +68,7 @@ fun NetworkScreen(
 ) {
     val colors = CrateThemeTokens.colors
     val net = uiState.network
-    var mode by remember { mutableIntStateOf(0) } // 0 = SMB, 1 = SFTP, 2 = Wi-Fi Server
+    var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = SMB, 1 = SFTP, 2 = Wi-Fi Server
 
     Column(
         modifier = Modifier
@@ -138,16 +143,35 @@ fun NetworkScreen(
             }
         }
 
+        var edit by rememberSaveable(mode) {
+            mutableStateOf(if (mode == 0) net.smbEntries.isEmpty() else net.sftpEntries.isEmpty())
+        }
+        if (mode != 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val host = if (mode == 0) net.smbProfile.host else net.sftpProfile.host
+                Text(
+                    host.ifBlank { if (mode == 0) "Windows share" else "SFTP server" },
+                    color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                TextButton(onClick = { edit = !edit }) {
+                    Text(if (edit) "Show files" else "Connection")
+                }
+            }
+        }
         when (mode) {
             0 -> {
                 val p = net.smbProfile
-                Surface(
+                if (edit) Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = p.host,
@@ -193,7 +217,7 @@ fun NetworkScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { viewModel.connectAndListSmb("") },
+                                onClick = { viewModel.connectAndListSmb(""); edit = false },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
@@ -201,7 +225,7 @@ fun NetworkScreen(
                                 ),
                                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                             ) {
-                                Text("Connect / Browse", fontWeight = FontWeight.SemiBold)
+                                Text("Connect", fontWeight = FontWeight.SemiBold)
                             }
                             OutlinedButton(
                                 onClick = { viewModel.uploadSelectedToSmb() },
@@ -213,12 +237,12 @@ fun NetworkScreen(
                                 ),
                                 modifier = Modifier.heightIn(min = 44.dp)
                             ) {
-                                Text("Upload Selected")
+                                Text("Upload selection")
                             }
                         }
                     }
                 }
-                RemoteFileList(
+                else RemoteFileList(
                     currentPath = "/${net.smbPath}",
                     entries = net.smbEntries,
                     colors = colors,
@@ -231,13 +255,13 @@ fun NetworkScreen(
             }
             1 -> {
                 val p = net.sftpProfile
-                Surface(
+                if (edit) Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = p.host,
@@ -287,7 +311,7 @@ fun NetworkScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { viewModel.connectAndListSftp(p.remotePath) },
+                                onClick = { viewModel.connectAndListSftp(p.remotePath); edit = false },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
@@ -295,7 +319,7 @@ fun NetworkScreen(
                                 ),
                                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                             ) {
-                                Text("Connect / Browse", fontWeight = FontWeight.SemiBold)
+                                Text("Connect", fontWeight = FontWeight.SemiBold)
                             }
                             OutlinedButton(
                                 onClick = { viewModel.uploadSelectedToSftp() },
@@ -307,12 +331,12 @@ fun NetworkScreen(
                                 ),
                                 modifier = Modifier.heightIn(min = 44.dp)
                             ) {
-                                Text("Upload Selected")
+                                Text("Upload selection")
                             }
                         }
                     }
                 }
-                RemoteFileList(
+                else RemoteFileList(
                     currentPath = net.sftpPath,
                     entries = net.sftpEntries,
                     colors = colors,
@@ -330,7 +354,7 @@ fun NetworkScreen(
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -155,7 +155,7 @@ fun TransferScreen(
                             ) {
                                 Icon(Icons.Outlined.Download, null, tint = colors.accent, modifier = Modifier.size(19.dp))
                                 Text(
-                                    "8-Stream Download Accelerator",
+                                    "New download",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.text,
@@ -167,7 +167,7 @@ fun TransferScreen(
                                     border = BorderStroke(1.dp, colors.border)
                                 ) {
                                     Text(
-                                        "8X",
+                                        "Up to 8 streams",
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
@@ -179,7 +179,7 @@ fun TransferScreen(
                             OutlinedTextField(
                                 value = downloadUrl,
                                 onValueChange = { downloadUrl = it },
-                                label = { Text("Paste http:// or https:// download URL") },
+                                label = { Text("Download link") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
@@ -220,21 +220,35 @@ fun TransferScreen(
                             border = BorderStroke(1.dp, colors.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth().padding(26.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    "No downloads queued",
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp,
-                                    color = colors.faint
-                                )
+                                Icon(Icons.Outlined.FolderOpen, null, tint = colors.secondary, modifier = Modifier.size(36.dp))
+                                Text("No downloads yet", fontWeight = FontWeight.SemiBold, color = colors.text)
+                                Text("Paste a link above to save a file here.", fontSize = 13.sp, color = colors.muted)
                             }
                         }
                     }
                 }
 
+                if (uiState.downloads.isNotEmpty()) {
+                    item {
+                        val tasks = uiState.downloads
+                        val speed = tasks.filter { !it.paused && it.phase !in setOf("completed", "failed", "cancelled") }
+                            .sumOf { it.speedBps }
+                        val done = tasks.count { it.phase == "completed" }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("$done of ${tasks.size} complete", color = colors.text, fontWeight = FontWeight.SemiBold)
+                            Text("${formatBytes(speed)}/s", color = colors.accent, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
                 items(uiState.downloads, key = { it.id }) { task ->
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -267,7 +281,7 @@ fun TransferScreen(
                                             border = BorderStroke(1.dp, colors.border)
                                         ) {
                                             Text(
-                                                task.phase.uppercase(Locale.ROOT),
+                                                task.phase.replaceFirstChar { it.uppercase() },
                                                 fontFamily = FontFamily.Monospace,
                                                 fontSize = 10.sp,
                                                 color = if (task.phase == "failed") colors.danger else colors.accent,

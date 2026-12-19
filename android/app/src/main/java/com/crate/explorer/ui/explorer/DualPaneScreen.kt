@@ -1,6 +1,9 @@
 package com.crate.explorer.ui.explorer
 
 import android.os.Build
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.FloatingActionButton
@@ -276,68 +279,34 @@ fun DualPaneScreen(
         }
 
         if (hasSelection) {
-        Surface(
-            color = colors.frame,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(thickness = 1.dp, color = colors.border)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().background(colors.frame).padding(10.dp)
+            ) {
+                if (activeTab.location is PaneLocation.ArchiveVirtualDir) {
                     Button(
-                        enabled = hasSelection,
+                        onClick = { viewModel.extractSelection(uiState.activePaneIndex, false) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Extract here") }
+                    SelectionAction("To pane $oppositePaneNumber", true, colors,
+                        { viewModel.extractSelection(uiState.activePaneIndex, true) }, Modifier.weight(1f))
+                } else {
+                    Button(
                         onClick = { viewModel.copyOrMoveToOtherPane(uiState.activePaneIndex, move = false) },
-                        shape = RoundedCornerShape(12.dp),
-                        border = if (hasSelection) null else BorderStroke(1.dp, colors.divider),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent,
-                            disabledContainerColor = colors.frame,
-                            disabledContentColor = colors.faint
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 42.dp)
-                    ) {
-                        Text(
-                            "Copy to $oppositePaneNumber",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    SelectionAction(
-                        label = "Move",
-                        enabled = hasSelection,
-                        colors = colors,
-                        onClick = { viewModel.copyOrMoveToOtherPane(uiState.activePaneIndex, move = true) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SelectionAction(
-                        label = "Archive",
-                        enabled = hasSelection,
-                        colors = colors,
-                        onClick = { showCompressDialogForPane = uiState.activePaneIndex },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SelectionAction(
-                        label = "Ferry",
-                        enabled = hasSelection,
-                        colors = colors,
-                        onClick = {
-                            viewModel.stageActiveSelectionForLan()
-                            onOpenTransfersTab()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.heightIn(min = 46.dp)
+                    ) { Text("Copy to $oppositePaneNumber", fontSize = 12.sp) }
+                    SelectionAction("Move", true, colors,
+                        { viewModel.copyOrMoveToOtherPane(uiState.activePaneIndex, move = true) }, Modifier.weight(1f))
+                    SelectionAction("Archive", true, colors,
+                        { showCompressDialogForPane = uiState.activePaneIndex }, Modifier.weight(1f))
+                    SelectionAction("Ferry", true, colors, {
+                        viewModel.stageActiveSelectionForLan()
+                        onOpenTransfersTab()
+                    }, Modifier.weight(1f))
                 }
             }
-        }
         }
     }
 
@@ -642,7 +611,7 @@ private fun PaneSwitcherTab(
                     .padding(horizontal = 8.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "[$paneNumber]",
+                    text = "$paneNumber",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -905,7 +874,7 @@ private fun PanePanel(
                             onDismissRequest = { overflowExpanded = false },
                             containerColor = colors.elevated
                         ) {
-                            DropdownMenuItem(
+                            if (tab.location !is PaneLocation.ArchiveVirtualDir) DropdownMenuItem(
                                 text = { Text("New Folder", color = colors.text) },
                                 leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null, tint = colors.muted) },
                                 onClick = {
@@ -921,7 +890,7 @@ private fun PanePanel(
                                     viewModel.selectAll(paneIndex)
                                 }
                             )
-                            DropdownMenuItem(
+                            if (tab.location is PaneLocation.LocalDir) DropdownMenuItem(
                                 text = { Text("Calculate Folder Size", color = colors.text) },
                                 leadingIcon = { Icon(Icons.Outlined.Info, null, tint = colors.muted) },
                                 onClick = {
@@ -929,7 +898,7 @@ private fun PanePanel(
                                     viewModel.computeDirStats(paneIndex)
                                 }
                             )
-                            DropdownMenuItem(
+                            if (tab.location is PaneLocation.LocalDir) DropdownMenuItem(
                                 text = { Text("Compress Selected (ZIP / 7Z)", color = colors.text) },
                                 leadingIcon = { Icon(Icons.Outlined.Archive, null, tint = colors.muted) },
                                 onClick = {
@@ -1016,7 +985,7 @@ private fun PanePanel(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    IconButton(
+                    if (tab.location !is PaneLocation.ArchiveVirtualDir) IconButton(
                         onClick = { confirmDelete = true },
                         modifier = Modifier.size(34.dp)
                     ) {
@@ -1071,214 +1040,227 @@ private fun PanePanel(
                     }
                 }
                 displayedEntries.isEmpty() -> {
-                    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Column(
+                        Modifier.fillMaxSize().padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+                    ) {
+                        Icon(Icons.Outlined.FolderOpen, null, tint = colors.accent, modifier = Modifier.size(40.dp))
                         Text(
                             if (tab.filterQuery.isNotBlank()) "No items match \"${tab.filterQuery}\"" else "Folder is empty",
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
-                            color = colors.faint
+                            color = colors.muted
                         )
+                        if (tab.filterQuery.isNotBlank()) {
+                            TextButton(onClick = { viewModel.setPaneFilter(paneIndex, "") }) { Text("Clear filter") }
+                        } else if (tab.location !is PaneLocation.ArchiveVirtualDir) {
+                            Button(onClick = onNewFolder) { Text("Create folder") }
+                        }
                     }
                 }
                 else -> {
                     Box(Modifier.fillMaxSize()) {
-                    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                        items(displayedEntries, key = { it.id }) { entry ->
-                            val isSelected = entry.id in tab.selectedIds
-                            var rowMenu by remember { mutableStateOf(false) }
+                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+                            items(displayedEntries, key = { it.id }) { entry ->
+                                val isSelected = entry.id in tab.selectedIds
+                                var rowMenu by remember { mutableStateOf(false) }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                .heightIn(min = 62.dp)
-                                .background(androidx.compose.animation.animateColorAsState(
-                                    if (isSelected) colors.accentSoft else colors.surface, label = "Selection"
-                                ).value, RoundedCornerShape(14.dp))
-                                    .combinedClickable(
-                                        onClick = {
-                                            onActivate()
-                                            if (tab.selectedIds.isNotEmpty()) {
-                                                viewModel.toggleSelectEntry(paneIndex, entry.id)
-                                            } else {
-                                                viewModel.openEntry(paneIndex, entry)
-                                            }
-                                        },
-                                        onLongClick = {
-                                            onActivate()
-                                            viewModel.toggleSelectEntry(paneIndex, entry.id)
-                                        }
-                                    )
-                            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
-                                ) {
-                                val tone = when {
-                                    entry.isDir || isSelected -> colors.accent
-                                    entry.isArchive || entry.isApkPackage -> colors.secondary
-                                    else -> colors.muted
-                                }
-                                Icon(
-                                    imageVector = when {
-                                        isSelected -> Icons.Outlined.Check
-                                            entry.isDir -> Icons.Outlined.Folder
-                                            entry.isArchive -> Icons.Outlined.FolderZip
-                                            entry.isApkPackage -> Icons.Outlined.Android
-                                            else -> Icons.Outlined.Description
-                                        },
-                                        contentDescription = null,
-                                    tint = tone,
-                                    modifier = Modifier.size(40.dp)
-                                        .background(tone.copy(alpha = .12f), RoundedCornerShape(13.dp)).padding(9.dp)
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            entry.name,
-                                        fontSize = 15.sp,
-                                            fontWeight = if (entry.isDir || isSelected) FontWeight.Medium else FontWeight.Normal,
-                                            color = colors.text,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        if (entry.isEncryptedArchiveEntry) {
-                                            Spacer(Modifier.width(4.dp))
-                                            Icon(
-                                                Icons.Outlined.Lock,
-                                                contentDescription = "Encrypted",
-                                                tint = colors.accent,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = entryMetaLabel(entry, tab.location),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        color = if (isSelected) colors.text else colors.muted,
-                                        maxLines = 1
-                                    )
-                                }
-                                    Box {
-                                        IconButton(
-                                            onClick = { rowMenu = true },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.MoreVert,
-                                                contentDescription = "More",
-                                                tint = colors.faint,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = rowMenu,
-                                            onDismissRequest = { rowMenu = false },
-                                            containerColor = colors.elevated
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text(if (isSelected) "Deselect" else "Select", color = colors.text) },
-                                                onClick = {
-                                                    rowMenu = false
+                                        .fillMaxWidth()
+                                        .heightIn(min = 62.dp)
+                                        .background(androidx.compose.animation.animateColorAsState(
+                                            if (isSelected) colors.accentSoft else colors.surface, label = "Selection"
+                                        ).value, RoundedCornerShape(14.dp))
+                                        .combinedClickable(
+                                            onClick = {
+                                                onActivate()
+                                                if (tab.selectedIds.isNotEmpty()) {
                                                     viewModel.toggleSelectEntry(paneIndex, entry.id)
+                                                } else {
+                                                    viewModel.openEntry(paneIndex, entry)
                                                 }
+                                            },
+                                            onLongClick = {
+                                                onActivate()
+                                                viewModel.toggleSelectEntry(paneIndex, entry.id)
+                                            }
+                                        )
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                                    ) {
+                                        val tone = when {
+                                            entry.isDir || isSelected -> colors.accent
+                                            entry.isArchive || entry.isApkPackage -> colors.secondary
+                                            else -> colors.muted
+                                        }
+                                        Icon(
+                                            imageVector = when {
+                                                isSelected -> Icons.Outlined.Check
+                                                entry.isDir -> Icons.Outlined.Folder
+                                                entry.isArchive -> Icons.Outlined.FolderZip
+                                                entry.isApkPackage -> Icons.Outlined.Android
+                                                entry.mimeType.startsWith("image/") -> Icons.Outlined.Image
+                                                entry.mimeType.startsWith("video/") -> Icons.Outlined.Movie
+                                                entry.mimeType.startsWith("audio/") -> Icons.Outlined.MusicNote
+                                                else -> Icons.Outlined.Description
+                                            },
+                                            contentDescription = null,
+                                            tint = tone,
+                                            modifier = Modifier.size(40.dp)
+                                                .background(tone.copy(alpha = .12f), RoundedCornerShape(13.dp)).padding(9.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    entry.name,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = if (entry.isDir || isSelected) FontWeight.Medium else FontWeight.Normal,
+                                                    color = colors.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                )
+                                                if (entry.isEncryptedArchiveEntry) {
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Icon(
+                                                        Icons.Outlined.Lock,
+                                                        contentDescription = "Encrypted",
+                                                        tint = colors.accent,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = entryMetaLabel(entry, tab.location),
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 11.sp,
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                                color = if (isSelected) colors.text else colors.muted,
+                                                maxLines = 1
                                             )
-                                            if (entry.isArchive && tab.location is PaneLocation.LocalDir) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Extract Here", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.extractArchive(paneIndex, entry, toOppositePane = false)
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Extract to $otherPaneLabel", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.extractArchive(paneIndex, entry, toOppositePane = true)
-                                                    }
+                                        }
+                                        Box {
+                                            IconButton(
+                                                onClick = { rowMenu = true },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.MoreVert,
+                                                    contentDescription = "More",
+                                                    tint = colors.faint,
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                             }
-                                            if (!entry.isDir && tab.location is PaneLocation.ArchiveVirtualDir) {
+                                            DropdownMenu(
+                                                expanded = rowMenu,
+                                                onDismissRequest = { rowMenu = false },
+                                                containerColor = colors.elevated
+                                            ) {
                                                 DropdownMenuItem(
-                                                    text = { Text("Extract File Here", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                    text = { Text(if (isSelected) "Deselect" else "Select", color = colors.text) },
                                                     onClick = {
                                                         rowMenu = false
-                                                        viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = false)
+                                                        viewModel.toggleSelectEntry(paneIndex, entry.id)
                                                     }
                                                 )
-                                                DropdownMenuItem(
-                                                    text = { Text("Extract File to $otherPaneLabel", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = true)
-                                                    }
-                                                )
-                                            }
-                                            if (!entry.isDir && !entry.isArchive && !entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Open With…", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, tint = colors.muted) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.openLocalFile(entry)
-                                                    }
-                                                )
-                                            }
-                                            if (entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Inspect / Install APK", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Android, null, tint = colors.accent) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.inspectApk(entry.path)
-                                                    }
-                                                )
-                                            }
-                                            if (!entry.isDir && tab.location is PaneLocation.LocalDir) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Compute SHA-256 & BLAKE3", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Fingerprint, null, tint = colors.muted) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.inspectHashes(entry.path)
-                                                    }
-                                                )
-                                            }
-                                            if (tab.location !is PaneLocation.ArchiveVirtualDir) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Rename", color = colors.text) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = colors.muted) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        onRename(entry)
-                                                    }
-                                                )
+                                                if (entry.isArchive && tab.location is PaneLocation.LocalDir) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Extract Here", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.extractArchive(paneIndex, entry, toOppositePane = false)
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Extract to $otherPaneLabel", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.extractArchive(paneIndex, entry, toOppositePane = true)
+                                                        }
+                                                    )
+                                                }
+                                                if (!entry.isDir && tab.location is PaneLocation.ArchiveVirtualDir) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Extract File Here", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = false)
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Extract File to $otherPaneLabel", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = true)
+                                                        }
+                                                    )
+                                                }
+                                                if (!entry.isDir && !entry.isArchive && !entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Open With…", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.openLocalFile(entry)
+                                                        }
+                                                    )
+                                                }
+                                                if (entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Inspect / Install APK", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Android, null, tint = colors.accent) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.inspectApk(entry.path)
+                                                        }
+                                                    )
+                                                }
+                                                if (!entry.isDir && tab.location is PaneLocation.LocalDir) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Compute SHA-256 & BLAKE3", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Fingerprint, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            viewModel.inspectHashes(entry.path)
+                                                        }
+                                                    )
+                                                }
+                                                if (tab.location !is PaneLocation.ArchiveVirtualDir) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Rename", color = colors.text) },
+                                                        leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = colors.muted) },
+                                                        onClick = {
+                                                            rowMenu = false
+                                                            onRename(entry)
+                                                        }
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                    if (isActivePane && tab.selectedIds.isEmpty() && tab.location !is PaneLocation.ArchiveVirtualDir) {
-                        FloatingActionButton(
-                            onClick = onNewFolder, containerColor = colors.accent, contentColor = colors.onAccent,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                        ) {
-                            Icon(Icons.Outlined.CreateNewFolder, "Create folder")
+                        if (isActivePane && tab.selectedIds.isEmpty() && tab.location !is PaneLocation.ArchiveVirtualDir) {
+                            FloatingActionButton(
+                                onClick = onNewFolder, containerColor = colors.accent, contentColor = colors.onAccent,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                            ) {
+                                Icon(Icons.Outlined.CreateNewFolder, "Create folder")
+                            }
                         }
-                    }
                     }
                 }
             }
