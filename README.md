@@ -53,7 +53,10 @@
 
 ## Downloading Builds
 
-All builds are compiled automatically in GitHub Actions (zero local build setup required):
+Find published Windows 11 x64 builds on [GitHub Releases](https://github.com/mathesh-gdev/crate/releases). Extract the entire portable ZIP before running `crate.exe`. See [release instructions](packaging/RELEASE.md) for Microsoft Store packaging and automatic GitHub releases.
+
+Development builds are available from GitHub Actions. The Android APK is a debug build.
+
 - **Windows (`crate.exe`)**: Open the latest green run in [Crate Windows CI](https://github.com/mathesh-gdev/crate/actions/workflows/crate-windows.yml) and download the `Crate-Windows-x64` artifact.
 - **Android (`Crate-Android.apk`)**: Open the latest green run in [Crate Android CI](https://github.com/mathesh-gdev/crate/actions/workflows/crate-android.yml) and download the `Crate-Android-arm64` artifact.
 

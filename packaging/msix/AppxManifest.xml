@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The Microsoft Store edition's package manifest (notes/design/2026-12-08-store-edition.md). scripts/msix-pack.ps1 fills in the
-  {{...}} values: the identity name and publisher come from Partner Center ("Product identity"), the version is the release's in
-  four parts, the architecture x64 or arm64.
+  Crate Files (Store ID 9NW2959C5LGT). CI inserts the four-part package version.
 
   Registry and file-system write virtualization are off (desktop6, with the restricted capability unvirtualizedResources), as a
   desktop file manager needs: the default file manager, Start with Windows, the Open/Save dialogs and the browser add-on's host
@@ -19,18 +17,18 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap5 desktop desktop6 rescap">
 
-  <Identity Name="{{NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="{{ARCH}}" />
+  <Identity Name="YoZiInteractive.CrateFiles" Publisher="CN=3F86035A-1989-4244-B9A7-E9358A10C9D7" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Crate</DisplayName>
-    <PublisherDisplayName>{{PUBLISHER_DISPLAY}}</PublisherDisplayName>
+    <DisplayName>Crate Files</DisplayName>
+    <PublisherDisplayName>YoZi Interactive</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>
@@ -88,7 +86,7 @@
   <Applications>
     <Application Id="Crate" Executable="crate.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Crate"
+        DisplayName="Crate Files"
         Description="A fast file manager for Windows 11, written in Rust."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -105,7 +103,7 @@
         <!-- "Start with Windows" for the packaged app (the Run key would land in the package's private registry); off until the
              user turns it on -->
         <uap5:Extension Category="windows.startupTask" Executable="crate.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:StartupTask TaskId="CrateStartup" Enabled="false" DisplayName="Crate" />
+          <uap5:StartupTask TaskId="CrateStartup" Enabled="false" DisplayName="Crate Files" />
         </uap5:Extension>
       </Extensions>
     </Application>
@@ -114,7 +112,6 @@
   <Capabilities>
     <!-- a desktop program: the whole file system, the admin helper (rf-elevate) -->
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="broadFileSystemAccess" />
     <rescap:Capability Name="allowElevation" />
     <!-- with the two desktop6 switches above: the registry and %LocalAppData% writes reach Windows, not a private copy -->
     <rescap:Capability Name="unvirtualizedResources" />

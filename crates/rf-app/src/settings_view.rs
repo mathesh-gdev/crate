@@ -6504,7 +6504,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
     };
     let control = match state {
         State::NotInstalled => button("upd-web", p, t!("Sürümler sayfası"), |_, _| open_url(RELEASES_URL)),
-        // (the app's own page in the Store, Store ID 9N240DPGLG00: its updates are offered there)
+        // Store updates are managed by Windows.
         State::Store => h_flex()
             .gap_2()
             .child(button("upd-check", p, t!("Güncellemeleri denetle"), |window, cx| {
@@ -6608,8 +6608,8 @@ fn glow(c: Hsla, alpha: f32) -> Div {
 
 /// "Check for updates": runs off the UI thread and redraws while it checks, and downloads what it finds only while "Download
 /// updates automatically" is on (off: the card offers a Download button, `installer::check`).
-/// The Store edition's page in the Microsoft Store (Store ID from Partner Center): updates are installed there.
-pub(crate) const STORE_PAGE: &str = "ms-windows-store://pdp/?ProductId=9N240DPGLG00";
+/// Crate Files product page in the Microsoft Store.
+pub(crate) const STORE_PAGE: &str = "ms-windows-store://pdp/?productid=9NW2959C5LGT";
 
 pub(crate) fn check_updates_now(cx: &mut App) {
     // (the beta switch as it is now: the check itself runs off this thread)

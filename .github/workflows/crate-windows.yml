@@ -10,6 +10,8 @@ on:
       - 'themes/**'
       - 'assets/**'
       - 'packaging/**'
+      - 'scripts/msix-pack.ps1'
+      - 'scripts/windows-assets.py'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/crate-windows.yml'
@@ -22,27 +24,69 @@ on:
       - 'themes/**'
       - 'assets/**'
       - 'packaging/**'
+      - 'scripts/msix-pack.ps1'
+      - 'scripts/windows-assets.py'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/crate-windows.yml'
       - '!crates/rf-android-bridge/**'
   workflow_dispatch:
+    inputs:
+      store_version:
+        description: Optional Store version override (major.minor.build.0)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
 
 jobs:
   build:
     name: Build & Test (Windows x64)
     runs-on: windows-latest
 
+    outputs:
+      release_version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect a workspace version increase across the push
+        id: version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python -m pip install --quiet semver==3.0.4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          import os, subprocess, tomllib
+          from pathlib import Path
+          from semver import Version
+
+          def version(data):
+              return Version.parse(tomllib.loads(data)["workspace"]["package"]["version"])
+
+          before = os.environ["BEFORE"]
+          if before != "0" * 40:
+              old = version(subprocess.check_output(["git", "show", before + ":Cargo.toml"]).decode())
+              new = version(Path("Cargo.toml").read_text(encoding="utf-8"))
+              print(f"Workspace version {old} -> {new}")
+              if new > old:
+                  with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                      print(f"version={new}", file=out)
+          '@ | python -
+
 
       - name: Generate Crate .ico and MSIX assets
         shell: pwsh
         run: |
           python -m pip install --quiet pillow
-          $script = "import os; from PIL import Image; img = Image.open('assets/branding/crate-logo.png').convert('RGBA'); os.makedirs('crates/rf-app/resources', exist_ok=True); img.save('crates/rf-app/resources/crate.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(256,256)]); os.makedirs('packaging/msix/Assets', exist_ok=True); [img.resize(s, Image.Resampling.LANCZOS).save(f'packaging/msix/Assets/{n}', format='PNG') for n, s in [('Square44x44Logo.png',(44,44)),('Square150x150Logo.png',(150,150)),('StoreLogo.png',(50,50))]]; wide = Image.new('RGBA', (310, 150), (24, 24, 27, 0)); badge = img.resize((120, 120), Image.Resampling.LANCZOS); wide.paste(badge, (95, 15), badge); wide.save('packaging/msix/Assets/Wide310x150Logo.png', format='PNG')"
-          python -c $script
+          python scripts/windows-assets.py
 
       - name: Install Rust toolchain (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -57,7 +101,7 @@ jobs:
         id: profile
         shell: pwsh
         run: |
-          if ('${{ github.event_name }}' -eq 'push' -and '${{ github.ref }}' -eq 'refs/heads/main') {
+          if ($env:GITHUB_REF -eq 'refs/heads/main') {
             "cargo_args=--release" | Out-File -Append $env:GITHUB_OUTPUT
             "out_dir=target/release" | Out-File -Append $env:GITHUB_OUTPUT
           } else {
@@ -77,14 +121,13 @@ jobs:
           $out = '${{ steps.profile.outputs.out_dir }}'
           New-Item -ItemType Directory -Force dist | Out-Null
           foreach ($bin in 'crate.exe', 'directlook.exe', 'crate-shellguard.exe', 'crate-elevated.exe') {
-            if (Test-Path "$out/$bin") {
-              Copy-Item "$out/$bin" dist/
-            }
+            Copy-Item "$out/$bin" dist/
           }
           Get-ChildItem "$out/*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
             Copy-Item $_.FullName dist/
           }
           Copy-Item LICENSE dist/
+          if (!(Test-Path dist/crate_dialog.dll)) { throw 'Missing crate_dialog.dll' }
 
       - name: Upload Crate-Windows-x64 artifact
         uses: actions/upload-artifact@v7
@@ -93,3 +136,61 @@ jobs:
           path: dist/
           retention-days: 7
           if-no-files-found: error
+
+      - name: Pack unsigned Microsoft Store MSIX
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          STORE_VERSION: ${{ inputs.store_version }}
+        run: |
+          $version = $env:STORE_VERSION
+          if (!$version) {
+            $base = python -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['workspace']['package']['version'].split('-')[0])"
+            $version = "$base.0"
+          }
+          ./scripts/msix-pack.ps1 -Files dist -Version $version -Out "Crate-Files-$version-x64.msix"
+
+      - name: Upload Store submission separately
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Crate-Store-x64
+          path: Crate-Files-*-x64.msix
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.release_version != ''
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    concurrency: crate-release-${{ needs.build.outputs.release_version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Crate-Windows-x64
+          path: dist
+      - name: Publish portable Windows release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.release_version }}
+        run: |
+          $version = $env:VERSION
+          $tag = "v$version"
+          $refs = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref'
+          if ($LASTEXITCODE) { throw 'Could not check existing tags' }
+          if (@($refs) -ccontains "refs/tags/$tag") {
+            Write-Host "Tag $tag already exists. Leaving it unchanged."
+            exit 0
+          }
+          $zip = "Crate-$version-Windows-x64.zip"
+          Compress-Archive -Path dist/* -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          $flags = @('--generate-notes', '--target', $env:GITHUB_SHA, '--title', "Crate $version", '--notes-file', 'packaging/release-notes.md')
+          if ($version.Split('+')[0].Contains('-')) { $flags += '--prerelease' }
+          gh release create $tag $zip SHA256SUMS.txt @flags

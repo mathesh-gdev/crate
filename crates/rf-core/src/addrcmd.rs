@@ -304,7 +304,7 @@ mod tests {
     /// Issue 2203: a link in Settings did nothing. An address is no shell item and has no folder.
     #[test]
     fn an_address_is_launched_as_an_address() {
-        for url in ["https://github.com/mathesh-gdev/crate", "https://crate.app", "ms-windows-store://pdp/?ProductId=9N240DPGLG00", "ftp://host:21/DCIM"] {
+        for url in ["https://github.com/mathesh-gdev/crate", "https://crate.app", "ms-windows-store://pdp/?productid=9NW2959C5LGT", "ftp://host:21/DCIM"] {
             let l = launch(Path::new(url));
             assert_eq!(l.dir, None, "{url}");
             assert!(l.address, "{url}");
