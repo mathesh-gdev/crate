@@ -1,0 +1,18 @@
+name: Stop pending v1 builds
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stop-v1.yml']
+permissions:
+  actions: write
+jobs:
+  stop:
+    runs-on: windows-latest
+    steps:
+      - name: Cancel the two pending Windows builds
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run cancel 50484869917 --repo mathesh-gdev/crate
+          gh run cancel 50484675879 --repo mathesh-gdev/crate
