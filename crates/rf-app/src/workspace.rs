@@ -4575,7 +4575,7 @@ impl Workspace {
             };
             rendered_tab_widths.push(tab_w);
             let active = i == self.active;
-            let tab_h = if self.tab_lens { 32. } else { 28. };
+            let tab_h = if self.tab_lens || (!windows_theme && !crate::settings::compact_window()) { 32. } else { 28. };
             let drag = TabDrag {
                 ix: i,
                 title: shown.clone(),
@@ -4616,17 +4616,11 @@ impl Workspace {
                     .when(self.tab_lens, |d| d.rounded_t(theme::RADIUS))
                     .when(!self.tab_lens && windows_theme, |d| d.rounded(theme::RADIUS).mb(px(2.)))
                     .when(!self.tab_lens && !windows_theme, |d| {
-                        d.rounded(theme::RADIUS_SM)
-                            .mb(px(2.))
-                            .relative()
-                            .when(active, |d| {
-                                d.border_1()
-                                    .border_color(p.border)
-                                    .overflow_hidden()
-                                    .child(div().absolute().top_0().left_0().right_0().h(px(2.)).bg(p.accent))
-                            })
-                    })
-                    .text_xs()
+                d.rounded(px(10.))
+                    .mb(px(if crate::settings::compact_window() { 2. } else { 5. }))
+                    .when(active, |d| d.border_1().border_color(p.selection_border).text_color(p.accent))
+            })
+            .text_xs()
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
                     .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.bg(p.tab_active))
@@ -4975,7 +4969,7 @@ impl Workspace {
                         h_flex().flex_shrink_0().w(px(TITLEBAR_LEAD)).h_full().items_end().gap_1p5().child(
                             h_flex()
                                 .id("crate-mark")
-                                .mb(px(5.))
+                                .mb(px(if crate::settings::compact_window() { 5. } else { 11. }))
                                 .size(px(20.))
                                 .flex_shrink_0()
                                 .items_center()
@@ -6328,7 +6322,7 @@ impl Workspace {
             .when(!searching, |d| d.aria_description(loc.path().map(|p| p.display().to_string()).unwrap_or_else(|| crate::i18n::td(&loc.title()).to_string())))
             .flex_1()
             .min_w(px(160.))
-            .h(px(if explorer_look { 40. } else { 30. }))
+            .h(px(if explorer_look { 40. } else if crate::settings::compact_window() { 30. } else { 36. }))
             .mx_1()
             .pl_2()
             .pr_1()
@@ -6399,8 +6393,8 @@ impl Workspace {
 
         h_flex()
             .h(px(theme::address_row_h(explorer_look)))
-            .bg(if explorer_look { p.address_bg } else { p.toolbar_bg })
-            .when(!explorer_look, |d| d.border_b_1().border_color(p.border))
+            .bg(if explorer_look { p.address_bg } else { p.window_bg })
+            .when(!explorer_look, |d| d.pb(px(2.)))
             .px_2()
             .gap(if explorer_look { px(16.) } else { px(4.) })
             .items_center()
@@ -6808,7 +6802,7 @@ impl Workspace {
             // the accent wash (Settings › Appearance › Theme), over the bar colour
             .when(accent_bar, |d| d.bg(theme::wash(p.toolbar_bg, p.accent, theme::accent_wash_amount(p))))
             .when(windows_theme, |d| d.px_1())
-            .when(!windows_theme, |d| d.px_2())
+            .when(!windows_theme, |d| d.px_3())
             .gap_0p5()
             .items_center()
             .when(windows_theme && !bookmarks_above, |d| d.border_t_1())
@@ -7032,7 +7026,7 @@ impl Workspace {
             // the accent wash (Settings › Appearance › Theme), over the bar colour
             .when(accent_bar, |d| d.bg(theme::wash(p.toolbar_bg, p.accent, theme::accent_wash_amount(p))))
             .when(windows_theme, |d| d.px_1())
-            .when(!windows_theme, |d| d.px_2())
+            .when(!windows_theme, |d| d.px_3())
             .gap_0p5()
             .items_center()
             .when(windows_theme && !bookmarks_above, |d| d.border_t_1())
@@ -7514,7 +7508,7 @@ impl Workspace {
         // the sidebar's own text size as a scale (1 when it follows the window's), for the text and the pin button beside it
         let text_scale = if text_percent == 0 { 1. } else { f32::from(text_percent.clamp(75, 125)) / 100. };
         // (Explorer's measures: its navigation pane's rows 32 px apart; 8 px less in a compact sidebar)
-        let row_h = sidebar_row_height(if metrics && !rail { 32. } else if windows_theme || rail { 36. } else { 32. }, compact, medium, extra_compact);
+        let row_h = sidebar_row_height(if metrics && !rail { 32. } else { 36. }, compact, medium, extra_compact);
         let pin_target = if pin_indicator && !rail && windows_theme && (target.path().is_some() || matches!(target, Location::RecycleBin)) {
             Some(target.clone())
         } else {
@@ -7610,6 +7604,7 @@ impl Workspace {
             })
             .relative()
             .when(fluent, |d| d.bg(p.selection).child(theme::selection_pill(p)))
+            .when(active && !windows_theme, |d| d.text_color(p.accent).font_weight(FontWeight::SEMIBOLD))
             // while the row moves (the sidebar scrolls) the scene paints the pill itself: the engine's lens would trail the row
             .when(lens_key.is_some() && crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_SIDEBAR) != crate::glass::LensPhase::Rest, |d| {
                 d.child(crate::glass::lens_stand_in(p.dark, if extra_compact { row_h } else { 32. }))
@@ -8269,7 +8264,7 @@ impl Workspace {
             let any_busy = busy.is_some();
             let text_percent = cx.global::<crate::settings::Settings>().sidebar_text_percent;
             let text_scale = if text_percent == 0 { 1. } else { f32::from(text_percent.clamp(75, 125)) / 100. };
-            let row_h = sidebar_row_height(if metrics && !rail { 32. } else if explorer_look || rail { 36. } else { 32. }, compact, medium, extra_compact);
+            let row_h = sidebar_row_height(if metrics && !rail { 32. } else { 36. }, compact, medium, extra_compact);
             for (i, d) in stopped.into_iter().enumerate() {
                 let is_busy = busy == Some(d.letter);
                 let label = if d.label.trim().is_empty() {
@@ -8552,6 +8547,9 @@ impl Workspace {
             .w(px(if self.sidebar_rail { RAIL_W } else { self.sidebar_w }))
             .h_full()
             .bg(p.sidebar_bg)
+            .when(!crate::settings::windows_file_explorer_theme() && !crate::settings::compact_window(), |d| {
+                d.rounded(theme::RADIUS).border_1().border_color(p.divider)
+            })
             .child(
                 v_flex()
                     .relative()
@@ -8853,7 +8851,7 @@ impl Workspace {
         h_flex()
             .h(px(if explorer_look { 32. } else { 28. }))
             .flex_shrink_0()
-            .when(!explorer_look, |d| d.bg(p.titlebar_bg).font_family(theme::mono_font(cx)))
+            .when(!explorer_look, |d| d.bg(p.bar_bg).border_t_1().border_color(p.divider).font_family(theme::ui_font(cx)))
             .px_3()
             .items_center()
             .justify_between()
@@ -10421,8 +10419,8 @@ impl Render for Workspace {
         // (at the right this is the old rule, `viewport_w >= preview_w + LIST_MIN + sidebar`; at the bottom the height decides)
         let preview_bottom = self.preview_at_bottom(cx);
         let side_used = if show_sidebar { side_w } else { 0. };
-        // In Precision Workbench mode (`!windows_theme`), content sits edge-to-edge against crisp 1px structural borders.
-        let left_inset = 0.;
+        // Use the same gutter for preview fit calculations and the rendered workspace.
+        let left_inset = if !windows_theme && !compact && show_sidebar { 8. } else { 0. };
         let content_side_used = side_used + left_inset + vtab_w;
         // (the height and the split's shape matter only to the bottom position: the right one reads nothing else)
         let (viewport_h, preview_stacked) = if preview_bottom { (f32::from(window.viewport_size().height), self.preview_stacked(cx)) } else { (0., false) };
@@ -11276,8 +11274,8 @@ impl Render for Workspace {
                             .flex_col()
                             // (compact: no margin and no round corners at the right and the bottom, only the edges that face the
                             // sidebar and the bars)
-                    .when(!windows_theme && !compact, |d| d.border_1().border_color(p.border))
-                    .when(left_inset > 0., |d| d.ml_2())
+                    .when(!windows_theme && !compact, |d| d.rounded(theme::RADIUS).border_1().border_color(p.border))
+                    .when(left_inset > 0., |d| d.ml(px(left_inset)))
                     .when(!windows_theme && compact, |d| d.border_l_1().border_t_1().border_color(p.border))
                             .children(content_commandbar)
                             .children(filter_strip)

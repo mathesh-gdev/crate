@@ -554,10 +554,10 @@ fn card(ops: &Entity<Ops>, p: &Palette, v: &OpView) -> Stateful<Div> {
         .w(px(CARD_W))
         .p_3()
         .gap_2()
-        .rounded(theme::RADIUS)
+        .rounded(px(16.))
         .bg(p.card_bg)
         .border_1()
-        .border_color(p.border)
+        .border_color(p.selection_border)
         .shadow_lg()
         // the list behind must not take a click that lands on the card
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -669,7 +669,7 @@ fn running_card(ops: &Entity<Ops>, p: &Palette, v: &OpView, shell: Stateful<Div>
     let pace = [speed, eta].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let bars = (!v.bars.is_empty()).then(|| {
         h_flex().h(px(20.)).gap(px(2.)).items_end().children(v.bars.iter().map(|b| {
-            div().w(px(5.)).h(px(20. * b.max(0.07))).rounded(px(1.5)).bg(accent).opacity(0.35 + 0.65 * b)
+            div().w(px(5.)).h(px(20. * b.max(0.07))).rounded(px(2.5)).bg(accent).opacity(0.35 + 0.65 * b)
         }))
     });
     shell

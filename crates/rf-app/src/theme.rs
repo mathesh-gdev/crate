@@ -104,34 +104,34 @@ pub fn follow_system_accent(cx: &mut App) {
 }
 
 impl Palette {
-    // Precision Workbench Light: Crisp Off-White surfaces, dark zinc text, Vermilion accent.
+    // Carbon Mint Light: porcelain surfaces and emerald controls.
     pub fn light() -> Self {
-        let accent = rf_win::accent::override_color().map(|c| rf_win::accent::from_color(c).dark1()).unwrap_or(0xEA580C);
+        let accent = rf_win::accent::override_color().map(|c| rf_win::accent::from_color(c).dark1()).unwrap_or(0x006B50);
         Self {
             dark: false,
-            window_bg: hex(0xE4E4E7),
-            titlebar_bg: hex(0xECECEF),
-            sidebar_bg: hex(0xECECEF),
-            content_bg: hex(0xF4F4F5),
+            window_bg: hex(0xEAF3EF),
+            titlebar_bg: hex(0xEAF3EF),
+            sidebar_bg: hex(0xF5FAF8),
+            content_bg: hex(0xFFFFFF),
             address_bg: hex(0xFFFFFF),
-            toolbar_bg: hex(0xF4F4F5),
+            toolbar_bg: hex(0xF5FAF8),
             card_bg: hex(0xFFFFFF),
-            bar_bg: hex(0xECECEF),
-            tile_bg: hex(0xFFFFFF),
-            tile_hover: hex(0xE4E4E7),
-            border: hex(0xD4D4D8),
-            divider: hex(0xE4E4E7),
-            text: hex(0x18181B),
-            text_secondary: hex(0x52525B),
-            text_tertiary: hex(0x71717A),
+            bar_bg: hex(0xF5FAF8),
+            tile_bg: hex(0xF3F9F6),
+            tile_hover: hex(0xE4F1EC),
+            border: hex(0xC2D7CF),
+            divider: hex(0xDFEBE6),
+            text: hex(0x10251F),
+            text_secondary: hex(0x415F54),
+            text_tertiary: hex(0x546F65),
             accent: hex(accent),
             accent_text: hex(0xFFFFFF),
-            hover: hexa(0x18181B, 0.05),
-            pressed: hexa(0x18181B, 0.09),
-            selection: hexa(accent, 0.12),
-            selection_border: hexa(accent, 0.50),
-            tab_active: hex(0xF4F4F5),
-            danger: hex(0xDC2626),
+            hover: hexa(0x10251F, 13. / 255.),
+            pressed: hexa(0x10251F, 24. / 255.),
+            selection: hexa(accent, 24. / 255.),
+            selection_border: hexa(accent, 100. / 255.),
+            tab_active: hex(0xD1F2E6),
+            danger: hex(0xAC2731),
             liquid: false,
         }
     }
@@ -146,7 +146,7 @@ impl Palette {
             content_bg: hex(0x000000),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0x0A0A0A),
+            card_bg: hex(0x101614),
             bar_bg: hexa(0x000000, 0.0),
             tile_bg: hexa(0xFFFFFF, 0.04),
             tile_hover: hexa(0xFFFFFF, 0.08),
@@ -157,39 +157,39 @@ impl Palette {
             text_tertiary: hexa(0xFFFFFF, 0.50),
             hover: hexa(0xFFFFFF, 0.08),
             pressed: hexa(0xFFFFFF, 0.12),
-            selection: hexa(0xFFFFFF, 0.11),
+            selection: hexa(0x38E8AE, 0.16),
             tab_active: hexa(0xFFFFFF, 0.08),
             ..Self::dark()
         }
     }
 
     pub fn dark() -> Self {
-        let accent = rf_win::accent::override_color().unwrap_or(0xEA580C);
+        let accent = rf_win::accent::override_color().unwrap_or(0x38E8AE);
         Self {
             dark: true,
-            window_bg: hex(0x0F0F12),
-            titlebar_bg: hex(0x141417),
-            sidebar_bg: hex(0x141417),
-            content_bg: hex(0x18181B),
-            address_bg: hex(0x111114),
-            toolbar_bg: hex(0x18181B),
-            card_bg: hex(0x202025),
-            bar_bg: hex(0x141417),
-            tile_bg: hex(0x202025),
-            tile_hover: hex(0x27272A),
-            border: hex(0x2A2A30),
-            divider: hex(0x232329),
-            text: hex(0xF4F4F5),
-            text_secondary: hex(0xA1A1AA),
-            text_tertiary: hex(0x71717A),
+            window_bg: hex(0x0B1110),
+            titlebar_bg: hex(0x0B1110),
+            sidebar_bg: hex(0x101A18),
+            content_bg: hex(0x121E1B),
+            address_bg: hex(0x182522),
+            toolbar_bg: hex(0x101A18),
+            card_bg: hex(0x182522),
+            bar_bg: hex(0x101A18),
+            tile_bg: hex(0x182522),
+            tile_hover: hex(0x20362F),
+            border: hex(0x2E443E),
+            divider: hex(0x23342F),
+            text: hex(0xEDF7F3),
+            text_secondary: hex(0xA5BDB5),
+            text_tertiary: hex(0x859F96),
             accent: hex(accent),
-            accent_text: hex(0xFFFFFF),
-            hover: hexa(0xFFFFFF, 0.055),
-            pressed: hexa(0xFFFFFF, 0.095),
-            selection: hexa(accent, 0.14),
-            selection_border: hexa(accent, 0.50),
-            tab_active: hex(0x18181B),
-            danger: hex(0xEF4444),
+            accent_text: hex(0x03291E),
+            hover: hexa(0xEDF7F3, 16. / 255.),
+            pressed: hexa(0xEDF7F3, 28. / 255.),
+            selection: hexa(accent, 35. / 255.),
+            selection_border: hexa(accent, 112. / 255.),
+            tab_active: hex(0x173B31),
+            danger: hex(0xFF938F),
             liquid: false,
         }
     }
@@ -251,12 +251,12 @@ impl Palette {
             // its bars and rail are clear, so a grey window ground showed through them as a tinted band (issue 2768)
             p.window_bg = solid_window_bg(&p, crate::settings::theme_override() == crate::settings::ThemePref::Black);
         }
-        // the user's theme folder: its colours over these (issues 93 and 94)
-        crate::themes::apply(&mut p);
+        // Keep OLED black even when the built-in Crate theme is selected.
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
             // (opaque black whatever the material: no glass, no washes)
             return p;
         }
+        crate::themes::apply(&mut p);
         let hwnd = crate::look::window::hwnd_of(window);
         // one place decides the look of the controls: every control asks the palette
         p.liquid = crate::glass::liquid(hwnd);
@@ -287,14 +287,14 @@ impl Palette {
     }
 }
 
-/// The plain window ground of the "Solid" material: Crate Precision Workbench shell surface, or pure black on Black theme.
+/// The plain window ground of the "Solid" material: Crate Carbon Mint shell surface, or pure black on Black theme.
 fn solid_window_bg(p: &Palette, black_theme: bool) -> Hsla {
     if black_theme {
         hex(0x000000)
     } else if p.dark {
-        hex(0x0F0F12)
+        hex(0x0B1110)
     } else {
-        hex(0xE4E4E7)
+        hex(0xEAF3EF)
     }
 }
 
@@ -420,17 +420,17 @@ pub fn glass_bar_wash(surface: u8) -> f32 {
     0.40 + 0.30 * f32::from(surface.min(100)) / 100.0
 }
 
-/// Icon tint per file category (industrial Crate Precision Workbench palette).
+/// Icon tint per file category (industrial Crate Carbon Mint palette).
 pub fn kind_color(cat: crate::icons::Category, dark: bool) -> Hsla {
     use crate::icons::Category::*;
     let c = match cat {
-        Folder => 0xEA580C,
-        Image => 0xD97706,
+        Folder => if dark { 0x38E8AE } else { 0x006B50 },
+        Image => if dark { 0xC6A2FF } else { 0x7241A5 },
         Video => 0xE11D48,
         Audio => 0xF59E0B,
-        Archive => 0xB45309,
+        Archive => if dark { 0xF6BE71 } else { 0x935013 },
         Code => 0x14B8A6,
-        Document => 0x3B82F6,
+        Document => if dark { 0x82C2FF } else { 0x235F9C },
         Spreadsheet => 0x22C55E,
         Pdf => 0xEF4444,
         Executable => 0x64748B,
@@ -472,10 +472,10 @@ pub fn pill_insets(above: bool, below: bool) -> (f32, f32) {
     (if above { 1. } else { 8. }, if below { 1. } else { 8. })
 }
 
-pub const RADIUS: Pixels = px(6.);
-pub const RADIUS_SM: Pixels = px(4.);
+pub const RADIUS: Pixels = px(12.);
+pub const RADIUS_SM: Pixels = px(7.);
 pub const ROW_H: Pixels = px(28.);
-pub const TITLEBAR_H: Pixels = px(36.);
+pub const TITLEBAR_H: Pixels = px(42.);
 
 /// The file manager window's tab row: [`TITLEBAR_H`], or 32 with "Compact window" (the tabs are 28 high and stand at its bottom).
 /// `top` laid over `base` at `amount` (0..=1) of its opacity, as one layer is painted over another: the accent washes of the window's
@@ -509,13 +509,13 @@ pub fn address_row_h(explorer: bool) -> f32 {
     } else if crate::settings::compact_window() {
         36.
     } else {
-        40.
+        48.
     }
 }
 
-/// The height of the command bar's buttons: 28 in compact/Precision Workbench bars, or 32 otherwise.
+/// The height of the command bar's buttons: 28 in compact bars, or 32 otherwise.
 pub fn command_button_px() -> f32 {
-    if crate::settings::command_bar_height() == 36 || !crate::settings::windows_file_explorer_theme() { 28. } else { 32. }
+    if matches!(crate::settings::command_bar_height(), 1..=36) || crate::settings::compact_window() { 28. } else { 32. }
 }
 
 /// The command bar's row (`explorer`: as in [`address_row_h`]), unless Settings › "Command bar height" sets it.
@@ -529,13 +529,29 @@ pub fn command_bar_h(explorer: bool) -> f32 {
     } else if crate::settings::compact_window() {
         34.
     } else {
-        36.
+        44.
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Palette, apply_explorer_light, glass_bar_wash, glass_washes, hex, solid_window_bg};
+
+    #[test]
+    fn carbon_mint_text_remains_readable_across_surfaces() {
+        use gpui_kit::Rgba;
+        let luminance = |color: gpui_kit::Hsla| {
+            let c: Rgba = color.into();
+            let channel = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+            channel(c.r) * 0.2126 + channel(c.g) * 0.7152 + channel(c.b) * 0.0722
+        };
+        for p in [Palette::dark(), Palette::light(), Palette::black()] {
+            for (fg, bg) in [(p.text, p.content_bg), (p.accent_text, p.accent), (p.accent_text, p.danger), (p.accent, p.card_bg)] {
+                let (a, b) = (luminance(fg), luminance(bg));
+                assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5);
+            }
+        }
+    }
 
     #[test]
     fn primary_dialog_hover_does_not_cover_the_fill_or_focus_ring() {
@@ -629,8 +645,8 @@ mod tests {
     #[test]
     fn solid_material_keeps_the_black_theme_pure_black() {
         assert_eq!(solid_window_bg(&Palette::black(), true), hex(0x000000));
-        assert_eq!(solid_window_bg(&Palette::dark(), false), hex(0x0F0F12));
-        assert_eq!(solid_window_bg(&Palette::light(), false), hex(0xE4E4E7));
+        assert_eq!(solid_window_bg(&Palette::dark(), false), hex(0x0B1110));
+        assert_eq!(solid_window_bg(&Palette::light(), false), hex(0xEAF3EF));
     }
 
     #[test]

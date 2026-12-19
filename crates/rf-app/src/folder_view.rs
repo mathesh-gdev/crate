@@ -9587,7 +9587,7 @@ impl FolderView {
                     d.child(div().absolute().top_0().bottom_0().left_0().w(relative(frac)).rounded(theme::RADIUS_SM).bg(p.accent.opacity(0.11)))
                 })
                 .when(!names_only && hand, |d| d.cursor_pointer())
-                .when(selected, |d| d.bg(p.selection).child(theme::selection_pill_joined(&p, sel_above, sel_below)))
+                .when(selected, |d| d.bg(p.selection).font_weight(FontWeight::MEDIUM).child(theme::selection_pill_joined(&p, sel_above, sel_below)))
                 // Settings → "Alternating row colors": by the visible index, which counts the rows as they are drawn (folded groups'
                 // rows are not in it), so the shading does not move when the list scrolls
                 // (any hovered row takes the stripe's hover: the plain hover was the stripe's own shade, a hovered plain row looked
@@ -10471,8 +10471,8 @@ impl FolderView {
         let heading_font = theme::heading_font(cx);
         let vol_count = drives.len();
         let pin_count = pinned.len();
-        let section_mono = mono_font.clone();
-        let (sec_text, sec_tertiary, sec_divider) = (p.text, p.text_tertiary, p.divider);
+        let section_font = heading_font.clone();
+        let (sec_text, sec_accent) = (p.text, p.accent);
         let section = move |title: &'static str| {
             if windows_file_explorer_theme {
                 div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(sec_text).child(title).into_any_element()
@@ -10480,15 +10480,15 @@ impl FolderView {
                 h_flex()
                     .gap_2()
                     .items_center()
+                    .child(div().w(px(4.)).h(px(16.)).rounded_full().bg(sec_accent))
                     .child(
                         div()
-                            .font_family(section_mono.clone())
-                            .text_size(px(11.))
+                            .font_family(section_font.clone())
+                            .text_size(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(sec_tertiary)
-                            .child(title.to_uppercase()),
+                            .text_color(sec_text)
+                            .child(title),
                     )
-                    .child(div().flex_1().h(px(1.)).bg(sec_divider))
                     .into_any_element()
             }
         };
@@ -10726,11 +10726,11 @@ impl FolderView {
                                     })
                                     .child(
                                         div()
-                                            .h(px(if windows_file_explorer_theme { 6. } else { 4. }))
+                                            .h(px(if windows_file_explorer_theme { 6. } else { 8. }))
                                             .w_full()
                                             .rounded(px(2.))
                                             .bg(p.pressed)
-                                            .child(div().h_full().rounded(px(2.)).bg(bar_color).w(relative(frac))),
+                                            .child(div().h_full().rounded_full().bg(bar_color).w(relative(frac))),
                                     )
                                     // free of total, and how full in per cent at the right (a Discord request: the card had room for it)
                                     .child(

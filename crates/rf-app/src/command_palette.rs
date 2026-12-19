@@ -418,7 +418,7 @@ impl CommandPalette {
             .relative()
             .rounded(theme::RADIUS_SM)
             .text_sm()
-            .when(sel, |d| d.bg(p.selection).child(theme::selection_pill(p)))
+            .when(sel, |d| d.bg(p.selection).text_color(p.accent).child(theme::selection_pill(p)))
             .when(!sel, |d| d.hover(|s| s.bg(p.hover)))
             .child(Icon::new(icon).size(px(16.)).text_color(if sel { p.accent } else { p.text_secondary }))
             .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
@@ -448,11 +448,15 @@ impl CommandPalette {
 impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
+        let viewport = window.viewport_size();
+        let width = (f32::from(viewport.width) - 32.).clamp(160., 640.);
+        let top = (f32::from(viewport.height) * 0.12).clamp(12., 104.);
+        let room = (f32::from(viewport.height) - top - 120.).max(ROW_H);
         // (as high as `VISIBLE` rows at most: a longer list scrolls, and the row the keyboard is on is kept in view)
         let mut list = v_flex()
             .id("palette-list")
             .gap(px(ROW_GAP))
-            .max_h(px(VISIBLE as f32 * ROW_H + (VISIBLE - 1) as f32 * ROW_GAP))
+            .max_h(px(room.min(VISIBLE as f32 * ROW_H + (VISIBLE - 1) as f32 * ROW_GAP)))
             .overflow_y_scroll()
             .track_scroll(&self.scroll);
         let mut ix = 0;
@@ -498,7 +502,7 @@ impl Render for CommandPalette {
             .top_0()
             .left_0()
             .size_full()
-            .bg(hsla(0., 0., 0., 0.25))
+            .bg(hsla(0., 0., 0., 0.42))
             // (the wheel over the palette is the palette's: at the end of its list it went on to the folder behind)
             .occlude()
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Dismiss)))
@@ -506,13 +510,14 @@ impl Render for CommandPalette {
                 v_flex()
                     .id("palette")
                     .absolute()
-                    .top(px(72.))
+                    .top(px(top))
                     .left(relative(0.5))
-                    .ml(px(-290.))
-                    .w(px(580.))
+                    .ml(px(-width * 0.5))
+                    .w(px(width))
                     .p_2()
                     .gap_2()
-                    .rounded(theme::RADIUS)
+                    .rounded(px(18.))
+                    .shadow_lg()
                     .bg(p.card_bg)
                     .border_1()
                     .border_color(p.border)
@@ -541,7 +546,7 @@ impl Render for CommandPalette {
                     }))
                     .child(
                         div()
-                            .h(px(38.))
+                            .h(px(44.))
                             .px_2()
                             .flex()
                             .items_center()

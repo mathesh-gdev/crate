@@ -900,7 +900,7 @@ pub(crate) fn card_body_marked(p: &Palette, icon: L, title: SharedString, experi
                 .min_w(px(WORDS_MIN + 34.))
                 .gap_4()
                 .items_center()
-                .child(Icon::new(icon).size(px(18.)).flex_shrink_0().text_color(p.text))
+                .child(Icon::new(icon).size(px(18.)).flex_shrink_0().text_color(p.accent))
                 .child(
                     v_flex()
                         .flex_1()
@@ -3313,13 +3313,50 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             L::SunMoon,
             t!("Tema"),
             None,
-            dropdown(
-                "theme",
-                p,
-                s.theme,
-                vec![(ThemePref::System, t!("Sistem ayarını kullan").into()), (ThemePref::Light, crate::i18n::tx("Açık", "Light").into()), (ThemePref::Dark, t!("Koyu").into()), (ThemePref::Black, t!("Siyah (OLED)").into())],
-                |s, v| s.theme = v,
-            ),
+            v_flex()
+                .gap_2()
+                .child(
+                    h_flex().gap_2().children(
+                        [(ThemePref::Light, Palette::light()), (ThemePref::Dark, Palette::dark()), (ThemePref::Black, Palette::black())]
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, (mode, sample))| {
+                                let label = match mode {
+                                    ThemePref::Light => crate::i18n::tx("Açık", "Light").to_string(),
+                                    ThemePref::Dark => t!("Koyu").to_string(),
+                                    _ => t!("Siyah (OLED)").to_string(),
+                                };
+                                v_flex()
+                                    .id(("appearance-preview", index))
+                                    .role(Role::Button)
+                                    .aria_label(label.clone())
+                                    .cursor_pointer()
+                                    .w(px(62.))
+                                    .h(px(42.))
+                                    .p(px(5.))
+                                    .gap_1()
+                                    .rounded(px(8.))
+                                    .bg(sample.window_bg)
+                                    .border_1()
+                                    .border_color(if s.theme == mode { p.accent } else { p.border })
+                                    .hover(|d| d.border_color(p.accent))
+                                    .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(w, cx))
+                                    .child(div().w(px(18.)).h(px(4.)).rounded_full().bg(sample.accent))
+                                    .child(h_flex().flex_1().gap_1()
+                                        .child(div().w(px(12.)).h_full().rounded(px(3.)).bg(sample.selection))
+                                        .child(div().flex_1().h_full().rounded(px(3.)).bg(sample.card_bg)))
+                                    .on_click(move |_, _, cx| settings::update(cx, |settings| settings.theme = mode))
+                            }),
+                    ),
+                )
+                .child(dropdown(
+                    "theme",
+                    p,
+                    s.theme,
+                    vec![(ThemePref::System, t!("Sistem ayarını kullan").into()), (ThemePref::Light, crate::i18n::tx("Açık", "Light").into()), (ThemePref::Dark, t!("Koyu").into()), (ThemePref::Black, t!("Siyah (OLED)").into())],
+                    |s, v| s.theme = v,
+                ))
+                .into_any_element(),
         )),
         (ag(AppearanceGroup::Theme), card(
             p,

@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use gpui_kit::RenderImage;
 
-/// The wordmark SVG: Vermilion emblem beside the `#f2f0ec` outlined Crate logotype.
+/// The wordmark SVG: Carbon Mint emblem beside the `#EDF7F3` outlined Crate logotype.
 pub const WORDMARK: &str = include_str!("../assets/crate-wordmark.svg");
 
 /// The ink the wordmark is made with (for a dark background).
-pub const WORDMARK_INK: &str = "#f2f0ec";
+pub const WORDMARK_INK: &str = "#EDF7F3";
 
 /// The fonts the card names: "Bricolage Grotesque 96pt" (SemiBold, headlines), "Bricolage Grotesque" (Regular, lines) and
 /// "Doto" (Black, the big numbers).
