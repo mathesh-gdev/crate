@@ -421,7 +421,7 @@ pub enum BackdropPref {
     /// Files' default: a more colorful variant of Mica.
     MicaAlt,
     Acrylic,
-    /// Default for Crate Precision Workbench: solid Carbon Graphite / Crisp Off-White surfaces.
+    /// Carbon Mint uses a solid shell by default.
     #[default]
     Solid,
     /// Experimental: the screen behind the window, bent and frosted like glass (rf_win::glass).

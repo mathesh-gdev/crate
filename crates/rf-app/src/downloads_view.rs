@@ -2,8 +2,8 @@
 //! the molten bar, and what was downloaded, with the space it takes. The design is in `notes/hyperdownload-ui.md`.
 //!
 //! THE MOLTEN BAR. One bar a download, split into the pieces its connections fetch (each as wide as its share of the file). The
-//! written part of a piece is ember (HyperDownload's colour); where a connection is writing at this moment its fill ends in a hot cap.
-//! A torrent's bar is its piece map: 120 cells, each as ember as the share of that stretch that has arrived.
+//! written part of a piece uses the accent; where a connection is writing at this moment its fill ends in a hot cap.
+//! A torrent's bar is its piece map: 120 cells, each tinted by the share of that stretch that has arrived.
 //!
 //! THE DATA. A watch (every [`EVERY`]) asks the running add-on for its active and waiting downloads (it is never started from here: a
 //! page that only looks must not start it) and, for each torrent, its piece map. The finished list is `hd_history`, read again when it
@@ -35,12 +35,12 @@ const HISTORY: usize = 100;
 /// The piece map's cells.
 const MAP_CELLS: usize = 120;
 
-/// HyperDownload's ember (its logo's colour) and the hot cap of a writing connection.
+/// Compact file progress and the leading edge of an active stream.
 pub fn ember() -> Hsla {
-    rgb(0xff6a1a).into()
+    rgb(0x38e8ae).into()
 }
 fn ember_hot() -> Hsla {
-    rgb(0xffc59a).into()
+    rgb(0x82c2ff).into()
 }
 
 /// A download the add-on is working on.
@@ -124,7 +124,7 @@ pub fn live_of(v: &Value) -> Live {
 /// The bar of a magnet still looking for its peers: a stripe that goes along it (still, with animations off), in place of an empty
 /// "0 %" (the user, 2026-12-08: a magnet stood at "%0, 0 bayt" with no sign that anything was going on).
 pub fn searching_bar(id: impl Into<ElementId>, p: &Palette) -> AnyElement {
-    let stripe = div().absolute().top_0().h_full().w(relative(0.3)).rounded_full().bg(ember().opacity(0.7));
+    let stripe = div().absolute().top_0().h_full().w(relative(0.3)).rounded_full().bg(p.accent.opacity(0.7));
     let stripe = if crate::settings::animations() {
         stripe
             .with_animation(id, Animation::new(Duration::from_millis(1400)).repeat().with_easing(ease_in_out), |el, t| el.left(relative(t * 1.3 - 0.3)))
@@ -248,7 +248,7 @@ impl DownloadsView {
             .detach();
     }
 
-    /// The last minute's total speed: thin ember columns over one hairline, the newest at the right and the brightest. The scale has
+    /// The last minute's total speed: thin accent columns over one hairline, the newest at the right and the brightest. The scale has
     /// room above the fastest reading (a steady download is a calm plateau, not a wall), and never less than 1 MB/s (a trickle stays
     /// low).
     fn render_skyline(&self, p: &Palette) -> impl IntoElement {
@@ -265,7 +265,7 @@ impl DownloadsView {
             row = row.child(if s == 0 {
                 div().flex_1()
             } else {
-                div().flex_1().h(relative(f.max(0.03))).rounded_t(px(1.5)).bg(ember().opacity(if newest { 0.95 } else { 0.22 + 0.38 * (i as f32 / n as f32) }))
+                div().flex_1().h(relative(f.max(0.03))).rounded_t(px(1.5)).bg(p.accent.opacity(if newest { 0.95 } else { 0.22 + 0.38 * (i as f32 / n as f32) }))
             });
         }
         div().relative().h(px(36.)).w_full().child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(p.divider)).child(row)
@@ -294,7 +294,7 @@ pub fn segment_bar(segs: &[(u64, u64, u64, bool)], total: u64, done: u64, p: &Pa
     if segs.is_empty() || total == 0 {
         // (no size known: one bar of what came, or nothing yet)
         let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-        return div().h(px(6.)).w_full().rounded_full().bg(track).child(div().h_full().w(relative(f.clamp(0.0, 1.0))).rounded_full().bg(ember())).into_any_element();
+        return div().h(px(6.)).w_full().rounded_full().bg(track).child(div().h_full().w(relative(f.clamp(0.0, 1.0))).rounded_full().bg(p.accent)).into_any_element();
     }
     let span_all: u64 = segs.iter().map(|s| s.1.saturating_sub(s.0)).sum::<u64>().max(1);
     let mut row = h_flex().h(px(6.)).w_full();
@@ -308,14 +308,14 @@ pub fn segment_bar(segs: &[(u64, u64, u64, bool)], total: u64, done: u64, p: &Pa
             .w(relative(f))
             .justify_end()
             .rounded_full()
-            .bg(ember())
+            .bg(p.accent)
             .when(active && f < 1.0, |d| d.child(div().h_full().w(px(3.)).rounded_full().bg(ember_hot())));
         row = row.child(div().h_full().w(relative(share)).when(i < last, |d| d.pr(px(2.))).child(div().size_full().rounded_full().bg(track).child(fill)));
     }
     row.into_any_element()
 }
 
-/// A torrent's bar: its piece map, each cell as ember as the share of that stretch that has arrived.
+/// A torrent's bar: its piece map, each cell tinted by the share of that stretch that has arrived.
 pub fn map_bar(map: &str, total: u64, done: u64, p: &Palette) -> AnyElement {
     if map.is_empty() {
         return segment_bar(&[], total, done, p);
@@ -324,7 +324,7 @@ pub fn map_bar(map: &str, total: u64, done: u64, p: &Palette) -> AnyElement {
     let n = cells.len().min(MAP_CELLS).max(1);
     let mut row = h_flex().h(px(6.)).w_full().rounded_full().overflow_hidden().bg(p.divider);
     for f in cells.into_iter().take(n) {
-        row = row.child(div().h_full().w(relative(1.0 / n as f32)).when(f > 0.0, |d| d.bg(ember().opacity(0.2 + 0.8 * f))));
+        row = row.child(div().h_full().w(relative(1.0 / n as f32)).when(f > 0.0, |d| d.bg(p.accent.opacity(0.2 + 0.8 * f))));
     }
     row.into_any_element()
 }
@@ -451,10 +451,10 @@ impl DownloadsView {
                 h_flex()
                     .gap_3()
                     .items_center()
-                    .child(div().size(px(28.)).flex().items_center().justify_center().rounded(px(7.)).bg(ember().opacity(0.14)).child(Icon::new(L::ArrowDownToLine).size(px(16.)).text_color(ember())))
+                    .child(div().size(px(28.)).flex().items_center().justify_center().rounded(px(7.)).bg(p.accent.opacity(0.14)).child(Icon::new(L::ArrowDownToLine).size(px(16.)).text_color(p.accent)))
                     .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("HyperDownload"))
                     .child(div().flex_1())
-                    .when(total > 0, |d| d.child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(ember()).child(crate::transfer_view::speed_text(total as f64))))
+                    .when(total > 0, |d| d.child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(p.accent).child(crate::transfer_view::speed_text(total as f64))))
                     .child(add)
                     .children(pop),
             )
@@ -582,7 +582,7 @@ fn seeding_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyEleme
         .items_center()
         .rounded(theme::RADIUS_SM)
         .hover(|s| s.bg(p.hover))
-        .child(div().size(px(32.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(8.)).bg(p.card_bg).child(Icon::new(L::FolderDown).size(px(16.)).text_color(ember())))
+        .child(div().size(px(32.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(8.)).bg(p.card_bg).child(Icon::new(L::FolderDown).size(px(16.)).text_color(p.accent)))
         .child(
             v_flex()
                 .flex_1()
@@ -594,7 +594,7 @@ fn seeding_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyEleme
                         .items_center()
                         .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(d.name.clone()))
                         .child(col(90., format::size(d.total), p.text_secondary))
-                        .child(col(90., t!("Seed ediliyor"), ember())),
+                        .child(col(90., t!("Seed ediliyor"), p.accent)),
                 )
                 // (the whole file is there: a full bar, whatever the piece map says)
                 .child(div().w_full().child(map_bar("", d.total.max(1), d.total.max(1), p)))
@@ -646,7 +646,7 @@ fn done_row(i: usize, e: &Entry, there: bool, p: &Palette) -> AnyElement {
                 crate::folder_view::open_in_background(open.clone(), cx);
             }
         }))
-        .child(div().size(px(32.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(8.)).bg(p.card_bg).child(Icon::new(if e.torrent { L::FolderDown } else { L::FileCheck }).size(px(16.)).text_color(if there { ember() } else { p.text_tertiary })))
+        .child(div().size(px(32.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(8.)).bg(p.card_bg).child(Icon::new(if e.torrent { L::FolderDown } else { L::FileCheck }).size(px(16.)).text_color(if there { p.accent } else { p.text_tertiary })))
         // where it came from is the name's tooltip, not the row's: the row stays hovered over its buttons, and its tooltip came up
         // there before theirs (hyperdownload issue 8)
         .child(

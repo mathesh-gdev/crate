@@ -177,9 +177,9 @@ class WifiFileServer {
             <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Crate Wi-Fi Server — ${escapeHtml(display)}</title>
             <style>
-            body{font-family:system-ui,sans-serif;background:#18181B;color:#F4F4F5;margin:24px;}
-            h1{color:#EA580C;font-size:20px;} a{color:#FB923C;text-decoration:none;} a:hover{text-decoration:underline;}
-            table{width:100%;border-collapse:collapse;margin-top:16px;} td,th{padding:10px 8px;border-bottom:1px solid #3F3F46;text-align:left;}
+            body{font-family:system-ui,sans-serif;background:#0B1110;color:#EDF7F3;margin:24px;}
+            h1{color:#38E8AE;font-size:20px;} a{color:#82C2FF;text-decoration:none;} a:hover{text-decoration:underline;}
+            table{width:100%;border-collapse:collapse;margin-top:16px;} td,th{padding:10px 8px;border-bottom:1px solid #2E443E;text-align:left;}
             </style></head>
             <body><h1>Crate Explorer — ${escapeHtml(display)}</h1>
             <table><tr><th>Name</th><th>Size</th><th>Modified</th></tr>$rows</table>

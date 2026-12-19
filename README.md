@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/branding/crate-logo.png" alt="Crate" width="96" />
+  <img src="assets/branding/carbon-mint.svg" alt="Crate" width="96" />
 </p>
 
 <h1 align="center">Crate</h1>
 
 <p align="center">
-  <strong>Dual-platform GPU file explorer for Windows 11 and Android</strong><br>
+  <strong>Crate Files for Windows 11 and Android</strong><br>
   Built on Rust, GPUI, Jetpack Compose, QUIC LAN transfers, and multi-stream HTTP downloads.
 </p>
 

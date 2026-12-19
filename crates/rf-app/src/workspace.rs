@@ -4616,11 +4616,11 @@ impl Workspace {
                     .when(self.tab_lens, |d| d.rounded_t(theme::RADIUS))
                     .when(!self.tab_lens && windows_theme, |d| d.rounded(theme::RADIUS).mb(px(2.)))
                     .when(!self.tab_lens && !windows_theme, |d| {
-                d.rounded(px(10.))
-                    .mb(px(if crate::settings::compact_window() { 2. } else { 5. }))
-                    .when(active, |d| d.border_1().border_color(p.selection_border).text_color(p.accent))
-            })
-            .text_xs()
+                        d.rounded(px(10.))
+                            .mb(px(if crate::settings::compact_window() { 2. } else { 5. }))
+                            .when(active, |d| d.border_1().border_color(p.selection_border).text_color(p.accent))
+                    })
+                    .text_xs()
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
                     .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.bg(p.tab_active))
@@ -8062,7 +8062,7 @@ impl Workspace {
             head = head.child(self.sidebar_item(
                 "sb-downloads".into(),
                 L::ArrowDownToLine,
-                crate::downloads_view::ember(),
+                p.accent,
                 "HyperDownload".into(),
                 Location::Downloads,
                 cur == Location::Downloads,

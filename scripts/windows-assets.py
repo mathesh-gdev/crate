@@ -1,10 +1,14 @@
 """Generate every Windows icon variant from the Crate logo in CI."""
 
+from io import BytesIO
 from pathlib import Path
+
+import resvg_py
 
 from PIL import Image
 
-logo = Image.open("assets/branding/crate-logo.png").convert("RGBA")
+svg = Path("assets/branding/carbon-mint.svg").read_text(encoding="utf-8")
+logo = Image.open(BytesIO(resvg_py.svg_to_bytes(svg_string=svg))).convert("RGBA")
 resources = Path("crates/rf-app/resources")
 resources.mkdir(parents=True, exist_ok=True)
 logo.save(resources / "crate.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 256)])
