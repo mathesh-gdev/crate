@@ -1,26 +1,19 @@
 package com.crate.explorer.ui.explorer
 
-import android.os.Build
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.FloatingActionButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,20 +21,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
@@ -51,11 +47,16 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Visibility
@@ -67,7 +68,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -81,14 +82,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -103,7 +109,12 @@ import com.crate.explorer.data.storage.formatBytes
 import com.crate.explorer.ui.theme.CrateColors
 import com.crate.explorer.ui.theme.CrateThemeTokens
 import com.crate.explorer.ui.theme.crateTextFieldColors
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.rf_android_bridge.ArchiveFormat
 import uniffi.rf_android_bridge.HashResult
 
@@ -112,6 +123,7 @@ import uniffi.rf_android_bridge.HashResult
 fun DualPaneScreen(
     uiState: ExplorerUiState,
     viewModel: ExplorerViewModel,
+    openDrawer: () -> Unit,
     onRequestAllFilesAccess: () -> Unit,
     onOpenTransfersTab: () -> Unit,
 ) {
@@ -134,145 +146,68 @@ fun DualPaneScreen(
             .fillMaxSize()
             .background(colors.shell)
     ) {
-        if (!uiState.hasAllFilesPermission) {
-            Surface(
-                color = colors.accentSoft,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, colors.accentBorder)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "Grant All Files Access" else "Grant Storage Access",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.text,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Required to browse internal storage, APK bundles, and archives.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.muted
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = onRequestAllFilesAccess,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent
-                        ),
-                        modifier = Modifier.heightIn(min = 40.dp)
-                    ) {
-                        Text("Allow", fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
+
+        @Composable
+        fun Panel(index: Int, modifier: Modifier) {
+            PanePanel(
+                paneIndex = index,
+                paneState = if (index == 0) uiState.leftPane else uiState.rightPane,
+                isActivePane = uiState.activePaneIndex == index,
+                otherPaneLabel = if (index == 0) "Pane 2" else "Pane 1",
+                favorites = uiState.favorites,
+                showHidden = uiState.showHidden,
+                volumes = uiState.volumes,
+                colors = colors,
+                viewModel = viewModel,
+                onActivate = { viewModel.setActivePane(index) },
+                openDrawer = { viewModel.setActivePane(index); openDrawer() },
+                onNewFolder = { showNewFolderDialogForPane = index },
+                onCompress = { showCompressDialogForPane = index },
+                onRename = { renameTarget = index to it },
+                modifier = modifier
+            )
         }
-
-        BackHandler(enabled = hasSelection) { viewModel.clearSelection(uiState.activePaneIndex) }
-
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val isWide = maxWidth >= 640.dp
-            if (isWide) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PanePanel(
-                        paneIndex = 0,
-                        paneState = uiState.leftPane,
-                        isActivePane = uiState.activePaneIndex == 0,
-                        otherPaneLabel = "Pane 2",
-                        favorites = uiState.favorites,
-                        showHidden = uiState.showHidden,
-                        colors = colors,
-                        viewModel = viewModel,
-                        onActivate = { viewModel.setActivePane(0) },
-                        onNewFolder = { showNewFolderDialogForPane = 0 },
-                        onCompress = { showCompressDialogForPane = 0 },
-                        onRename = { entry -> renameTarget = 0 to entry },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                    PanePanel(
-                        paneIndex = 1,
-                        paneState = uiState.rightPane,
-                        isActivePane = uiState.activePaneIndex == 1,
-                        otherPaneLabel = "Pane 1",
-                        favorites = uiState.favorites,
-                        showHidden = uiState.showHidden,
-                        colors = colors,
-                        viewModel = viewModel,
-                        onActivate = { viewModel.setActivePane(1) },
-                        onNewFolder = { showNewFolderDialogForPane = 1 },
-                        onCompress = { showCompressDialogForPane = 1 },
-                        onRename = { entry -> renameTarget = 1 to entry },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
-            } else {
-                val pagerState = rememberPagerState(initialPage = uiState.activePaneIndex, pageCount = { 2 })
-                val scope = rememberCoroutineScope()
-                LaunchedEffect(pagerState.currentPage) {
-                    viewModel.setActivePane(pagerState.currentPage)
-                }
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PaneSwitcherTab(
-                            paneNumber = 1,
-                            title = uiState.leftPane.activeTab.title,
-                            itemCount = uiState.leftPane.activeTab.entries.size,
-                            selected = pagerState.currentPage == 0,
-                            colors = colors,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                            modifier = Modifier.weight(1f)
-                        )
-                        PaneSwitcherTab(
-                            paneNumber = 2,
-                            title = uiState.rightPane.activeTab.title,
-                            itemCount = uiState.rightPane.activeTab.entries.size,
-                            selected = pagerState.currentPage == 1,
-                            colors = colors,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                            modifier = Modifier.weight(1f)
-                        )
+        if (!uiState.hasAllFilesPermission && activeTab.location is PaneLocation.LocalDir) {
+            Row(Modifier.fillMaxWidth().background(colors.toolbar).statusBarsPadding().height(56.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = openDrawer) { Icon(Icons.Outlined.Menu, "Navigation", tint = Color.White) }
+                Text("Files", color = Color.White, fontSize = 20.sp)
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Outlined.FolderOpen, null, Modifier.size(52.dp), tint = colors.accent)
+                Text("Allow access to browse your files", color = colors.text)
+                Button(onClick = onRequestAllFilesAccess) { Text("Allow file access") }
+            }
+        } else {
+            BackHandler(enabled = hasSelection) { viewModel.clearSelection(uiState.activePaneIndex) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                if (maxWidth >= 620.dp) {
+                    Row(Modifier.fillMaxSize().background(colors.divider), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Panel(0, Modifier.weight(1f).fillMaxHeight())
+                        Panel(1, Modifier.weight(1f).fillMaxHeight())
                     }
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    ) { page ->
-                        val paneState = if (page == 0) uiState.leftPane else uiState.rightPane
-                        PanePanel(
-                            paneIndex = page,
-                            paneState = paneState,
-                            isActivePane = uiState.activePaneIndex == page,
-                            otherPaneLabel = if (page == 0) "Pane 2" else "Pane 1",
-                            favorites = uiState.favorites,
-                            showHidden = uiState.showHidden,
-                            colors = colors,
-                            viewModel = viewModel,
-                            onActivate = { viewModel.setActivePane(page) },
-                            onNewFolder = { showNewFolderDialogForPane = page },
-                            onCompress = { showCompressDialogForPane = page },
-                            onRename = { entry -> renameTarget = page to entry },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                } else {
+                    val pager = rememberPagerState(initialPage = uiState.activePaneIndex, pageCount = { 2 })
+                    val scope = rememberCoroutineScope()
+                    LaunchedEffect(pager.settledPage) { viewModel.setActivePane(pager.settledPage) }
+                    Column(Modifier.fillMaxSize()) {
+                        HorizontalPager(
+                            state = pager,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) { index -> Panel(index, Modifier.fillMaxSize()) }
+                        Row(Modifier.fillMaxWidth().height(26.dp).background(colors.surface),
+                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            repeat(2) { index ->
+                                Box(Modifier.size(32.dp).clickable { scope.launch { pager.animateScrollToPage(index) } },
+                                    contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(7.dp).background(
+                                        if (pager.currentPage == index) colors.accent else colors.border, CircleShape
+                                    ))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -585,63 +520,53 @@ private fun SelectionAction(
     }
 }
 
+
+private enum class Order { Name, Modified, Size }
+
 @Composable
-private fun PaneSwitcherTab(
-    paneNumber: Int,
-    title: String,
-    itemCount: Int,
-    selected: Boolean,
-    colors: CrateColors,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) colors.accentSoft else colors.frame,
-        border = BorderStroke(1.dp, if (selected) colors.accentBorder else colors.border),
-        modifier = modifier.heightIn(min = 40.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    text = "$paneNumber",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) colors.accent else colors.faint
-                )
-                Text(
-                    text = title,
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) colors.text else colors.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "$itemCount",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    color = colors.faint
-                )
+private fun PathBar(tab: PaneTab, volumes: List<com.crate.explorer.data.storage.StorageVolumeInfo>,
+                    colors: CrateColors, jump: (PaneLocation, String) -> Unit) {
+    val steps = remember(tab.location, volumes) {
+        buildList<Pair<String, PaneLocation>> {
+            when (val loc = tab.location) {
+                is PaneLocation.LocalDir -> {
+                    val volume = volumes.filter { it.rootPath != null &&
+                        (loc.path == it.rootPath || loc.path.startsWith("${it.rootPath}/")) }
+                        .maxByOrNull { it.rootPath.orEmpty().length }
+                    var path = volume?.rootPath ?: "/"
+                    add((if (volume?.id == "internal") "Internal memory" else volume?.label ?: "Storage") to PaneLocation.LocalDir(path))
+                    for (part in loc.path.removePrefix(path).split('/').filter { it.isNotEmpty() }) {
+                        path = File(path, part).absolutePath
+                        add(part to PaneLocation.LocalDir(path))
+                    }
+                }
+                is PaneLocation.SafTreeDir -> {
+                    loc.ancestors.forEachIndexed { index, (uri, label) ->
+                        add(label.substringAfterLast('/') to loc.copy(currentUri = uri, displayPath = label, ancestors = loc.ancestors.take(index)))
+                    }
+                    add(loc.displayPath.substringAfterLast('/') to loc)
+                }
+                is PaneLocation.ArchiveVirtualDir -> {
+                    add(File(loc.returnLocalPath).name to PaneLocation.LocalDir(loc.returnLocalPath))
+                    add(File(loc.hostArchivePath).name to loc.copy(innerDir = ""))
+                    var path = ""
+                    for (part in loc.innerDir.split('/').filter { it.isNotEmpty() }) {
+                        path = if (path.isEmpty()) part else "$path/$part"
+                        add(part to loc.copy(innerDir = path))
+                    }
+                }
             }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(colors.accent)
-                )
-            }
+        }
+    }
+    val scroll = rememberScrollState()
+    LaunchedEffect(steps, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    Row(Modifier.fillMaxWidth().height(38.dp).background(colors.breadcrumb).horizontalScroll(scroll).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        steps.forEachIndexed { index, (label, location) ->
+            if (index > 0) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = Color.White.copy(alpha = .65f))
+            Text(label, color = Color.White, fontSize = 14.sp, maxLines = 1,
+                fontWeight = if (index == steps.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.clickable { jump(location, label) }.padding(horizontal = 8.dp, vertical = 8.dp))
         }
     }
 }
@@ -654,6 +579,8 @@ private fun PanePanel(
     isActivePane: Boolean,
     otherPaneLabel: String,
     favorites: Set<String>,
+    openDrawer: () -> Unit,
+    volumes: List<com.crate.explorer.data.storage.StorageVolumeInfo>,
     showHidden: Boolean,
     colors: CrateColors,
     viewModel: ExplorerViewModel,
@@ -666,7 +593,7 @@ private fun PanePanel(
     val tab = paneState.activeTab
     var confirmDelete by remember(tab.selectedIds, tab.id) { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
-    var filterBarOpen by remember(tab.id) { mutableStateOf(false) }
+    var filterBarOpen by remember(tab.id, tab.location) { mutableStateOf(tab.filterQuery.isNotEmpty()) }
 
     if (confirmDelete) {
         AlertDialog(
@@ -682,346 +609,159 @@ private fun PanePanel(
         )
     }
 
-    val displayedEntries = remember(tab.entries, tab.filterQuery) {
-        if (tab.filterQuery.isBlank()) tab.entries
-        else {
-            val q = tab.filterQuery.trim()
-            tab.entries.filter { it.name.contains(q, ignoreCase = true) }
+
+    var order by remember { mutableStateOf(Order.Name) }
+    var sortOpen by remember { mutableStateOf(false) }
+    var createOpen by remember { mutableStateOf(false) }
+    val selected = tab.selectedIds.isNotEmpty()
+    val requestFocus = remember { FocusRequester() }
+    val closeSearch = { filterBarOpen = false; viewModel.setPaneFilter(paneIndex, "") }
+    BackHandler(isActivePane && filterBarOpen) { closeSearch() }
+    val displayedEntries = if (order == Order.Name && tab.filterQuery.isBlank()) tab.entries else {
+        val result by produceState(emptyList<FileEntry>(), tab.entries, tab.filterQuery, order) {
+            value = withContext(Dispatchers.Default) {
+                val q = tab.filterQuery.trim()
+                val filtered = if (q.isEmpty()) tab.entries else tab.entries.filter { it.name.contains(q, ignoreCase = true) }
+                when (order) {
+                    Order.Name -> filtered
+                    Order.Modified -> filtered.sortedByDescending { it.modifiedMs }
+                    Order.Size -> filtered.sortedByDescending { it.sizeBytes }
+                }
+            }
         }
+        result
     }
-
-    Surface(
-        modifier = modifier.combinedClickable(onClick = onActivate),
-        shape = RoundedCornerShape(18.dp),
-        color = colors.surface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isActivePane) colors.accentBorder else colors.border
-        )
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Multi-tab strip
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.frame)
-            ) {
-                itemsIndexed(paneState.tabs) { idx, t ->
-                    val selected = idx == paneState.activeTabIndex
-                    Surface(
-                        onClick = {
-                            onActivate()
-                            viewModel.selectTab(paneIndex, idx)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) colors.accentSoft else colors.frame,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) colors.accentBorder else colors.border
-                        )
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-                        ) {
-                            Text(
-                                t.title,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = if (selected) colors.text else colors.muted
-                            )
-                            if (paneState.tabs.size > 1) {
-                                IconButton(
-                                    onClick = { viewModel.closeTab(paneIndex, idx) },
-                                    modifier = Modifier.size(22.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Close,
-                                        contentDescription = "Close tab",
-                                        tint = colors.muted,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+    Column(modifier.background(colors.surface)) {
+        val title = when (val loc = tab.location) {
+            is PaneLocation.LocalDir -> if (volumes.any { it.id == "internal" && it.rootPath == loc.path }) "Internal memory" else tab.title
+            else -> tab.title
+        }
+        Row(
+            Modifier.fillMaxWidth().background(if (selected) colors.breadcrumb else colors.toolbar)
+                .statusBarsPadding().height(56.dp).clickable(onClick = onActivate),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = {
+                when {
+                    selected -> viewModel.clearSelection(paneIndex)
+                    filterBarOpen -> closeSearch()
+                    else -> openDrawer()
                 }
-                item {
-                    IconButton(
-                        onClick = { viewModel.addTab(paneIndex) },
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Add,
-                            contentDescription = "New tab",
-                            tint = colors.muted,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
+            }) {
+                if (selected || filterBarOpen) Icon(Icons.Outlined.Close, "Close", tint = Color.White)
+                else Icon(Icons.Outlined.Menu, "Navigation", tint = Color.White)
             }
-
-            HorizontalDivider(thickness = 1.dp, color = colors.divider)
-
-            // Active path, archive location and folder pinning.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(if (isActivePane) colors.elevated else colors.frame)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                ) {
-                    IconButton(
-                        onClick = { viewModel.navigateUp(paneIndex) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.ArrowUpward,
-                            contentDescription = "Up",
-                            tint = colors.text,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        val pathText = when (val loc = tab.location) {
-                            is PaneLocation.LocalDir -> loc.path
-                            is PaneLocation.SafTreeDir -> "${loc.displayPath}"
-                            is PaneLocation.ArchiveVirtualDir -> "Archive  /  ${loc.hostArchivePath.substringAfterLast('/')}/${loc.innerDir}"
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = pathText,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = colors.text,
-                                modifier = Modifier.weight(1f)
-                            )
-                            val local = tab.location as? PaneLocation.LocalDir
-                            if (local != null) {
-                                val pinned = local.path in favorites
-                                IconButton(
-                                    onClick = { viewModel.toggleFavorite(local.path) },
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Icon(if (pinned) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                                        if (pinned) "Unpin folder" else "Pin folder",
-                                        tint = if (pinned) colors.accent else colors.muted)
-                                }
-                            }
-                        }
-                        tab.dirStats?.let { stats ->
-                            Text(
-                                text = stats,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                                color = colors.accent
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = {
-                            filterBarOpen = !filterBarOpen
-                            if (!filterBarOpen) viewModel.setPaneFilter(paneIndex, "")
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = "Filter",
-                            tint = if (filterBarOpen) colors.accent else colors.muted,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.refreshPane(paneIndex) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Refresh,
-                            contentDescription = "Refresh",
-                            tint = colors.muted,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Box {
-                        IconButton(
-                            onClick = { overflowExpanded = true },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.MoreVert,
-                                contentDescription = "Pane Actions",
-                                tint = colors.muted,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = overflowExpanded,
-                            onDismissRequest = { overflowExpanded = false },
-                            containerColor = colors.elevated
-                        ) {
-                            if (tab.location !is PaneLocation.ArchiveVirtualDir) DropdownMenuItem(
-                                text = { Text("New Folder", color = colors.text) },
-                                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null, tint = colors.muted) },
-                                onClick = {
-                                    overflowExpanded = false
-                                    onNewFolder()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Select / Deselect All", color = colors.text) },
-                                leadingIcon = { Icon(Icons.Outlined.Check, null, tint = colors.muted) },
-                                onClick = {
-                                    overflowExpanded = false
-                                    viewModel.selectAll(paneIndex)
-                                }
-                            )
-                            if (tab.location is PaneLocation.LocalDir) DropdownMenuItem(
-                                text = { Text("Calculate Folder Size", color = colors.text) },
-                                leadingIcon = { Icon(Icons.Outlined.Info, null, tint = colors.muted) },
-                                onClick = {
-                                    overflowExpanded = false
-                                    viewModel.computeDirStats(paneIndex)
-                                }
-                            )
-                            if (tab.location is PaneLocation.LocalDir) DropdownMenuItem(
-                                text = { Text("Compress Selected (ZIP / 7Z)", color = colors.text) },
-                                leadingIcon = { Icon(Icons.Outlined.Archive, null, tint = colors.muted) },
-                                onClick = {
-                                    overflowExpanded = false
-                                    onCompress()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (showHidden) "Hide Dotfiles" else "Show Hidden Files", color = colors.text) },
-                                leadingIcon = {
-                                    Icon(
-                                        if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        null,
-                                        tint = colors.muted
-                                    )
-                                },
-                                onClick = {
-                                    overflowExpanded = false
-                                    viewModel.toggleShowHidden()
-                                }
-                            )
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (isActivePane) 2.dp else 1.dp)
-                        .background(if (isActivePane) colors.accent else colors.border)
-                )
-            }
-
-            if (filterBarOpen) {
-                OutlinedTextField(
+            if (filterBarOpen && !selected) {
+                BasicTextField(
                     value = tab.filterQuery,
                     onValueChange = { viewModel.setPaneFilter(paneIndex, it) },
-                    placeholder = { Text("Filter files in folder…") },
+                    modifier = Modifier.weight(1f).focusRequester(requestFocus),
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = crateTextFieldColors(colors),
-                    trailingIcon = {
-                        if (tab.filterQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.setPaneFilter(paneIndex, "") }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear filter", tint = colors.muted)
+                    textStyle = TextStyle(fontSize = 18.sp, color = Color.White),
+                    cursorBrush = SolidColor(Color.White),
+                    decorationBox = { inner ->
+                        if (tab.filterQuery.isEmpty()) Text("Search this folder", color = Color.White.copy(alpha = .75f))
+                        inner()
+                    }
+                )
+                LaunchedEffect(Unit) { requestFocus.requestFocus() }
+            } else {
+                Text(if (selected) "${tab.selectedIds.size} selected" else title, fontSize = 20.sp,
+                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (selected) {
+                    IconButton(onClick = { viewModel.selectAll(paneIndex, displayedEntries) }) { Icon(Icons.Filled.SelectAll, "Select all", tint = Color.White) }
+                    if (tab.location !is PaneLocation.ArchiveVirtualDir) {
+                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Delete", tint = Color.White) }
+                    }
+                } else {
+                    IconButton(onClick = { onActivate(); filterBarOpen = true }) {
+                        Icon(Icons.Outlined.Search, "Search", tint = Color.White)
+                    }
+                    Box {
+                        IconButton(onClick = { onActivate(); sortOpen = true }) { Icon(Icons.Outlined.Sort, "Sort", tint = Color.White) }
+                        DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                            Order.entries.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.name) },
+                                    trailingIcon = { if (option == order) Icon(Icons.Outlined.Check, null) },
+                                    onClick = { order = option; sortOpen = false })
                             }
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-                HorizontalDivider(thickness = 1.dp, color = colors.divider)
-            }
-
-            // Compact selection header bar for Delete / Deselect All
-            if (tab.selectedIds.isNotEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.accentSoft)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "${tab.selectedIds.size} selected",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
-                        color = colors.accent,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        onClick = { viewModel.selectAll(paneIndex) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.elevated,
-                        border = BorderStroke(1.dp, colors.border)
-                    ) {
-                        Text(
-                            text = "Toggle All",
-                            fontSize = 11.sp,
-                            color = colors.text,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (tab.location !is PaneLocation.ArchiveVirtualDir) IconButton(
-                        onClick = { confirmDelete = true },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Delete,
-                            contentDescription = "Delete",
-                            tint = colors.danger,
-                            modifier = Modifier.size(18.dp)
-                        )
                     }
                 }
-                HorizontalDivider(thickness = 1.dp, color = colors.divider)
             }
-
-            // Listing area (Loading, Error, Empty, Populated)
-            when {
-                tab.loading -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                color = colors.accent,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "SCANNING DIRECTORY…",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = colors.muted
-                            )
+            Box {
+                IconButton(onClick = { onActivate(); overflowExpanded = true }) { Icon(Icons.Outlined.MoreVert, "Options", tint = Color.White) }
+                DropdownMenu(expanded = overflowExpanded, onDismissRequest = { overflowExpanded = false }) {
+                    fun choose(action: () -> Unit) { overflowExpanded = false; action() }
+                    DropdownMenuItem(text = { Text("Refresh") }, onClick = { choose { viewModel.refreshPane(paneIndex) } })
+                    val local = tab.location as? PaneLocation.LocalDir
+                    if (local != null) {
+                        DropdownMenuItem(text = { Text(if (local.path in favorites) "Remove bookmark" else "Add bookmark") },
+                            onClick = { choose { viewModel.toggleFavorite(local.path) } })
+                    }
+                    DropdownMenuItem(text = { Text("New tab") }, onClick = { choose { viewModel.addTab(paneIndex) } })
+                    if (paneState.tabs.size > 1) {
+                        paneState.tabs.forEachIndexed { index, other ->
+                            DropdownMenuItem(text = { Text(other.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                trailingIcon = { if (index == paneState.activeTabIndex) Icon(Icons.Outlined.Check, null) },
+                                onClick = { choose { viewModel.selectTab(paneIndex, index) } })
                         }
+                        DropdownMenuItem(text = { Text("Close tab") },
+                            onClick = { choose { viewModel.closeTab(paneIndex, paneState.activeTabIndex) } })
                     }
+                    DropdownMenuItem(
+                        text = { Text("Select / Deselect All", color = colors.text) },
+                        leadingIcon = { Icon(Icons.Outlined.Check, null, tint = colors.muted) },
+                        onClick = {
+                            overflowExpanded = false
+                            viewModel.selectAll(paneIndex, displayedEntries)
+                        }
+                    )
+                    if (tab.location is PaneLocation.LocalDir) DropdownMenuItem(
+                        text = { Text("Calculate Folder Size", color = colors.text) },
+                        leadingIcon = { Icon(Icons.Outlined.Info, null, tint = colors.muted) },
+                        onClick = {
+                            overflowExpanded = false
+                            viewModel.computeDirStats(paneIndex)
+                        }
+                    )
+                    if (tab.location is PaneLocation.LocalDir) DropdownMenuItem(
+                        text = { Text("Compress Selected (ZIP / 7Z)", color = colors.text) },
+                        leadingIcon = { Icon(Icons.Outlined.Archive, null, tint = colors.muted) },
+                        onClick = {
+                            overflowExpanded = false
+                            onCompress()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (showHidden) "Hide Dotfiles" else "Show Hidden Files", color = colors.text) },
+                        leadingIcon = {
+                            Icon(
+                                if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                null,
+                                tint = colors.muted
+                            )
+                        },
+                        onClick = {
+                            overflowExpanded = false
+                            viewModel.toggleShowHidden()
+                        }
+                    )
+
                 }
+            }
+        }
+        PathBar(tab, volumes, colors) { location, label ->
+            onActivate()
+            viewModel.jumpTo(paneIndex, location, label)
+        }
+        if (isActivePane) tab.dirStats?.let {
+            Text(it, color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                tab.loading && tab.entries.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 tab.error != null -> {
                     Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                         Column(
@@ -1053,232 +793,184 @@ private fun PanePanel(
                             color = colors.muted
                         )
                         if (tab.filterQuery.isNotBlank()) {
-                            TextButton(onClick = { viewModel.setPaneFilter(paneIndex, "") }) { Text("Clear filter") }
+                            TextButton(onClick = closeSearch) { Text("Clear filter") }
                         } else if (tab.location !is PaneLocation.ArchiveVirtualDir) {
                             Button(onClick = onNewFolder) { Text("Create folder") }
                         }
                     }
                 }
-                else -> {
-                    Box(Modifier.fillMaxSize()) {
-                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                            items(displayedEntries, key = { it.id }) { entry ->
-                                val isSelected = entry.id in tab.selectedIds
-                                var rowMenu by remember { mutableStateOf(false) }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 62.dp)
-                                        .background(androidx.compose.animation.animateColorAsState(
-                                            if (isSelected) colors.accentSoft else colors.surface, label = "Selection"
-                                        ).value, RoundedCornerShape(14.dp))
-                                        .combinedClickable(
+                else -> key(tab.id, tab.location) {
+                    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
+                        items(displayedEntries, key = { it.id }) { entry ->
+                            val isSelected = entry.id in tab.selectedIds
+                            var rowMenu by remember { mutableStateOf(false) }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                                    .background(if (isSelected) colors.accentSoft else Color.Transparent)
+                                    .combinedClickable(
+                                        onClick = {
+                                            onActivate()
+                                            if (tab.selectedIds.isNotEmpty()) {
+                                                viewModel.toggleSelectEntry(paneIndex, entry.id)
+                                            } else {
+                                                viewModel.openEntry(paneIndex, entry)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            onActivate()
+                                            viewModel.toggleSelectEntry(paneIndex, entry.id)
+                                        }
+                                    )
+                            ) {
+
+                                val image = when {
+                                    isSelected -> Icons.Filled.CheckCircle
+                                    entry.isDir -> Icons.Filled.Folder
+                                    entry.isArchive -> Icons.Filled.FolderZip
+                                    entry.isApkPackage -> Icons.Filled.Android
+                                    entry.mimeType.startsWith("image/") -> Icons.Filled.Image
+                                    entry.mimeType.startsWith("video/") -> Icons.Filled.Movie
+                                    entry.mimeType.startsWith("audio/") -> Icons.Filled.MusicNote
+                                    else -> Icons.Filled.Description
+                                }
+                                val tone = when {
+                                    isSelected -> colors.accent
+                                    entry.isDir -> Color(0xFFF4BB45)
+                                    entry.isArchive -> Color(0xFFAF81D3)
+                                    entry.isApkPackage -> Color(0xFF77B542)
+                                    entry.mimeType.startsWith("image/") -> Color(0xFF36B5A0)
+                                    else -> Color(0xFF559BD5)
+                                }
+                                Icon(image, null, Modifier.padding(horizontal = 14.dp).size(36.dp), tint = tone)
+                                Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
+                                    Text(entry.name, color = colors.text, fontSize = 16.sp,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val date = remember(entry.modifiedMs, dateFormat) {
+                                        if (entry.modifiedMs > 0) dateFormat.format(Date(entry.modifiedMs)) else ""
+                                    }
+                                    if (date.isNotEmpty()) Text(date, color = colors.muted, fontSize = 12.sp)
+                                }
+                                if (entry.isEncryptedArchiveEntry) Icon(Icons.Outlined.Lock, "Encrypted", tint = colors.muted, modifier = Modifier.size(16.dp))
+                                if (!entry.isDir) Text(remember(entry.sizeBytes) { formatBytes(entry.sizeBytes) },
+                                    color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+                                Box {
+                                    IconButton(onClick = { onActivate(); rowMenu = true }, modifier = Modifier.width(40.dp)) {
+                                        Icon(Icons.Outlined.MoreVert, "Options for ${entry.name}", tint = colors.faint, modifier = Modifier.size(20.dp))
+                                    }
+                                    if (rowMenu) DropdownMenu(
+                                        expanded = rowMenu,
+                                        onDismissRequest = { rowMenu = false },
+                                        containerColor = colors.elevated
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(if (isSelected) "Deselect" else "Select", color = colors.text) },
                                             onClick = {
-                                                onActivate()
-                                                if (tab.selectedIds.isNotEmpty()) {
-                                                    viewModel.toggleSelectEntry(paneIndex, entry.id)
-                                                } else {
-                                                    viewModel.openEntry(paneIndex, entry)
-                                                }
-                                            },
-                                            onLongClick = {
-                                                onActivate()
+                                                rowMenu = false
                                                 viewModel.toggleSelectEntry(paneIndex, entry.id)
                                             }
                                         )
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
-                                    ) {
-                                        val tone = when {
-                                            entry.isDir || isSelected -> colors.accent
-                                            entry.isArchive || entry.isApkPackage -> colors.secondary
-                                            else -> colors.muted
-                                        }
-                                        Icon(
-                                            imageVector = when {
-                                                isSelected -> Icons.Outlined.Check
-                                                entry.isDir -> Icons.Outlined.Folder
-                                                entry.isArchive -> Icons.Outlined.FolderZip
-                                                entry.isApkPackage -> Icons.Outlined.Android
-                                                entry.mimeType.startsWith("image/") -> Icons.Outlined.Image
-                                                entry.mimeType.startsWith("video/") -> Icons.Outlined.Movie
-                                                entry.mimeType.startsWith("audio/") -> Icons.Outlined.MusicNote
-                                                else -> Icons.Outlined.Description
-                                            },
-                                            contentDescription = null,
-                                            tint = tone,
-                                            modifier = Modifier.size(40.dp)
-                                                .background(tone.copy(alpha = .12f), RoundedCornerShape(13.dp)).padding(9.dp)
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    entry.name,
-                                                    fontSize = 15.sp,
-                                                    fontWeight = if (entry.isDir || isSelected) FontWeight.Medium else FontWeight.Normal,
-                                                    color = colors.text,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                if (entry.isEncryptedArchiveEntry) {
-                                                    Spacer(Modifier.width(4.dp))
-                                                    Icon(
-                                                        Icons.Outlined.Lock,
-                                                        contentDescription = "Encrypted",
-                                                        tint = colors.accent,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
+                                        if (entry.isArchive && tab.location is PaneLocation.LocalDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Extract Here", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchive(paneIndex, entry, toOppositePane = false)
                                                 }
-                                            }
-                                            Text(
-                                                text = entryMetaLabel(entry, tab.location),
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 11.sp,
-                                                style = TextStyle(fontFeatureSettings = "tnum"),
-                                                color = if (isSelected) colors.text else colors.muted,
-                                                maxLines = 1
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Extract to $otherPaneLabel", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchive(paneIndex, entry, toOppositePane = true)
+                                                }
                                             )
                                         }
-                                        Box {
-                                            IconButton(
-                                                onClick = { rowMenu = true },
-                                                modifier = Modifier.size(36.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.MoreVert,
-                                                    contentDescription = "More",
-                                                    tint = colors.faint,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                            DropdownMenu(
-                                                expanded = rowMenu,
-                                                onDismissRequest = { rowMenu = false },
-                                                containerColor = colors.elevated
-                                            ) {
-                                                DropdownMenuItem(
-                                                    text = { Text(if (isSelected) "Deselect" else "Select", color = colors.text) },
-                                                    onClick = {
-                                                        rowMenu = false
-                                                        viewModel.toggleSelectEntry(paneIndex, entry.id)
-                                                    }
-                                                )
-                                                if (entry.isArchive && tab.location is PaneLocation.LocalDir) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Extract Here", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.extractArchive(paneIndex, entry, toOppositePane = false)
-                                                        }
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text("Extract to $otherPaneLabel", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.extractArchive(paneIndex, entry, toOppositePane = true)
-                                                        }
-                                                    )
+                                        if (!entry.isDir && tab.location is PaneLocation.ArchiveVirtualDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Extract File Here", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = false)
                                                 }
-                                                if (!entry.isDir && tab.location is PaneLocation.ArchiveVirtualDir) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Extract File Here", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = false)
-                                                        }
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text("Extract File to $otherPaneLabel", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = true)
-                                                        }
-                                                    )
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Extract File to $otherPaneLabel", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.extractArchiveEntry(paneIndex, entry, toOppositePane = true)
                                                 }
-                                                if (!entry.isDir && !entry.isArchive && !entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Open With…", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.openLocalFile(entry)
-                                                        }
-                                                    )
+                                            )
+                                        }
+                                        if (!entry.isDir && !entry.isArchive && !entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Open With…", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.openLocalFile(entry)
                                                 }
-                                                if (entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Inspect / Install APK", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Android, null, tint = colors.accent) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.inspectApk(entry.path)
-                                                        }
-                                                    )
+                                            )
+                                        }
+                                        if (entry.isApkPackage && tab.location is PaneLocation.LocalDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Inspect / Install APK", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Android, null, tint = colors.accent) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.inspectApk(entry.path)
                                                 }
-                                                if (!entry.isDir && tab.location is PaneLocation.LocalDir) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Compute SHA-256 & BLAKE3", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Fingerprint, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            viewModel.inspectHashes(entry.path)
-                                                        }
-                                                    )
+                                            )
+                                        }
+                                        if (!entry.isDir && tab.location is PaneLocation.LocalDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Compute SHA-256 & BLAKE3", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Fingerprint, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    viewModel.inspectHashes(entry.path)
                                                 }
-                                                if (tab.location !is PaneLocation.ArchiveVirtualDir) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Rename", color = colors.text) },
-                                                        leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = colors.muted) },
-                                                        onClick = {
-                                                            rowMenu = false
-                                                            onRename(entry)
-                                                        }
-                                                    )
+                                            )
+                                        }
+                                        if (tab.location !is PaneLocation.ArchiveVirtualDir) {
+                                            DropdownMenuItem(
+                                                text = { Text("Rename", color = colors.text) },
+                                                leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = colors.muted) },
+                                                onClick = {
+                                                    rowMenu = false
+                                                    onRename(entry)
                                                 }
-                                            }
+                                            )
                                         }
                                     }
+
                                 }
-                            }
-                        }
-                        if (isActivePane && tab.selectedIds.isEmpty() && tab.location !is PaneLocation.ArchiveVirtualDir) {
-                            FloatingActionButton(
-                                onClick = onNewFolder, containerColor = colors.accent, contentColor = colors.onAccent,
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                            ) {
-                                Icon(Icons.Outlined.CreateNewFolder, "Create folder")
                             }
                         }
                     }
                 }
             }
+            if (isActivePane && !selected && !filterBarOpen && tab.error == null && tab.location !is PaneLocation.ArchiveVirtualDir) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    FloatingActionButton(
+                        onClick = { createOpen = true }, shape = CircleShape,
+                        containerColor = Color(0xFF008E98), contentColor = Color.White
+                    ) { Icon(Icons.Outlined.Add, "New") }
+                    DropdownMenu(expanded = createOpen, onDismissRequest = { createOpen = false }) {
+                        DropdownMenuItem(text = { Text("New folder") }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                            onClick = { createOpen = false; onNewFolder() })
+                        DropdownMenuItem(text = { Text("New tab") }, leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                            onClick = { createOpen = false; viewModel.addTab(paneIndex) })
+                    }
+                }
+            }
         }
-    }
-}
-
-private fun entryMetaLabel(entry: FileEntry, location: PaneLocation): String {
-    val isSaf = location is PaneLocation.SafTreeDir || entry.safUri != null
-    return when {
-        entry.isDir -> if (isSaf) "SAF · DIR" else "DIR"
-        entry.isArchive -> {
-            val ext = entry.name.substringAfterLast('.', "ARC").uppercase()
-            "$ext · ${formatBytes(entry.sizeBytes)}"
-        }
-        entry.isApkPackage -> "APK · ${formatBytes(entry.sizeBytes)}"
-        isSaf -> "SAF · ${formatBytes(entry.sizeBytes)}"
-        else -> formatBytes(entry.sizeBytes)
     }
 }
 

@@ -116,6 +116,9 @@ class StorageRepo(private val context: Context) {
         return out
     }
 
+    private val entryOrder = compareBy<FileEntry> { !it.isDir }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+
     fun listLocalDir(dirPath: String, showHidden: Boolean): List<FileEntry> {
         val dir = File(dirPath)
         val children = dir.listFiles() ?: emptyArray()
@@ -136,32 +139,44 @@ class StorageRepo(private val context: Context) {
                     safUri = null,
                 )
             }
-            .sortedWith(compareBy<FileEntry>({ !it.isDir }, { it.name.lowercase(Locale.ROOT) }))
+            .sortedWith(entryOrder)
             .toList()
     }
 
+    // Read all metadata in one query. DocumentFile getters each issue their own provider call.
     fun listSafDir(currentUri: Uri, showHidden: Boolean): List<FileEntry> {
-        val doc = DocumentFile.fromTreeUri(context, currentUri) ?: return emptyList()
-        return doc.listFiles().asSequence()
-            .mapNotNull { child ->
-                val name = child.name ?: return@mapNotNull null
-                if (!showHidden && name.startsWith(".")) return@mapNotNull null
-                val isDir = child.isDirectory
-                FileEntry(
-                    id = child.uri.toString(),
-                    name = name,
-                    path = child.uri.toString(),
-                    isDir = isDir,
-                    sizeBytes = if (isDir) 0L else child.length(),
-                    modifiedMs = child.lastModified(),
-                    isArchive = !isDir && isSupportedArchiveName(name),
-                    isApkPackage = !isDir && isApkPackageName(name),
-                    mimeType = child.type ?: if (isDir) "inode/directory" else guessMime(name),
-                    safUri = child.uri,
-                )
+        val parentId = if (DocumentsContract.isDocumentUri(context, currentUri))
+            DocumentsContract.getDocumentId(currentUri) else DocumentsContract.getTreeDocumentId(currentUri)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(currentUri, parentId)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        val files = ArrayList<FileEntry>()
+        val cursor = context.contentResolver.query(children, columns, null, null, null)
+            ?: error("Unable to read linked folder")
+        cursor.use {
+            while (it.moveToNext()) {
+                val name = it.getString(1) ?: continue
+                if (!showHidden && name.startsWith(".")) continue
+                val uri = DocumentsContract.buildDocumentUriUsingTree(currentUri, it.getString(0))
+                val type = it.getString(2) ?: guessMime(name)
+                val dir = type == DocumentsContract.Document.MIME_TYPE_DIR
+                val path = uri.toString()
+                files.add(FileEntry(
+                    id = path, name = name, path = path, isDir = dir,
+                    sizeBytes = if (dir) 0L else it.getLong(3), modifiedMs = it.getLong(4),
+                    isArchive = !dir && isSupportedArchiveName(name),
+                    isApkPackage = !dir && isApkPackageName(name),
+                    mimeType = type, safUri = uri,
+                ))
             }
-            .sortedWith(compareBy<FileEntry>({ !it.isDir }, { it.name.lowercase(Locale.ROOT) }))
-            .toList()
+        }
+        files.sortWith(entryOrder)
+        return files
     }
 
     fun createFolder(location: PaneLocation, name: String): Boolean {

@@ -1,20 +1,18 @@
 package com.crate.explorer
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,142 +24,98 @@ import com.crate.explorer.ui.explorer.ExplorerViewModel
 import com.crate.explorer.ui.theme.CrateThemeTokens
 
 @Composable
-internal fun HomeScreen(
+internal fun PlacesDrawer(
     state: ExplorerUiState,
     model: ExplorerViewModel,
-    browse: () -> Unit,
-    grant: () -> Unit,
-    transfers: () -> Unit,
-    pick: () -> Unit,
+    navigate: (Int) -> Unit,
+    appearance: () -> Unit,
     saf: (String) -> Unit,
+    pick: () -> Unit,
 ) {
     val c = CrateThemeTokens.colors
-    val internal = state.volumes.firstOrNull { it.id == "internal" }
-    val folders = listOf(
-        Triple("Downloads", "Download", Icons.Outlined.Download),
-        Triple("Camera", "DCIM", Icons.Outlined.CameraAlt),
-        Triple("Pictures", "Pictures", Icons.Outlined.Image),
-        Triple("Documents", "Documents", Icons.Outlined.Description),
-        Triple("Music", "Music", Icons.Outlined.MusicNote),
-        Triple("Videos", "Movies", Icons.Outlined.Movie),
-    )
-    LaunchedEffect(Unit) { model.refreshVolumes() }
-    LazyColumn(
-        modifier = Modifier.widthIn(max = 900.dp).fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp)
+    val root = state.volumes.firstOrNull { it.id == "internal" }?.rootPath
+    ModalDrawerSheet(
+        drawerShape = RectangleShape,
+        drawerContainerColor = c.surface,
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        modifier = Modifier.width(310.dp)
     ) {
-        item {
-            Surface(onClick = {
-                if (!state.hasAllFilesPermission) grant()
-                else { internal?.let { model.switchVolume(state.activePaneIndex, it) }; browse() }
-            }, shape = MaterialTheme.shapes.extraLarge, color = c.elevated) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(c.accentSoft, c.secondary.copy(alpha = .06f))))
-                        .padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+        Row(
+            Modifier.fillMaxWidth().background(c.toolbar).statusBarsPadding().padding(horizontal = 16.dp).height(72.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Crate", fontWeight = FontWeight.Medium, fontSize = 22.sp, color = Color.White, modifier = Modifier.weight(1f))
+            IconButton(onClick = { navigate(0); appearance() }) {
+                Icon(Icons.Outlined.Palette, "Appearance", tint = Color.White)
+            }
+        }
+        LazyColumn(Modifier.navigationBarsPadding()) {
+            item { Section("Storage") }
+            items(state.volumes) { volume ->
+                Place(if (volume.id == "internal") "Internal memory" else volume.label,
+                    if (volume.isRemovable) Icons.Outlined.SdCard else Icons.Outlined.Storage,
+                    if (!volume.isSafProtected && volume.totalBytes > 0) "${formatBytes(volume.freeBytes)} free of ${formatBytes(volume.totalBytes)}" else null
                 ) {
-                    val total = internal?.totalBytes ?: 0L
-                    val free = internal?.freeBytes ?: 0L
-                    val used = if (total > 0) (1f - free.toFloat() / total).coerceIn(0f, 1f) else 0f
-                    Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.size(70.dp)) {
-                            val stroke = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
-                            drawCircle(c.border, style = stroke)
-                            if (used > 0) drawArc(c.accent, -90f, used * 360, false, style = stroke)
-                        }
-                        if (total > 0) Text("${(used * 100).toInt()}%", fontWeight = FontWeight.Bold, color = c.text)
-                        else Icon(Icons.Outlined.Storage, null, tint = c.accent)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Internal storage", color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                        if (total > 0) Text("${formatBytes(free)} free of ${formatBytes(total)}", color = c.muted, fontSize = 13.sp)
-                        Text(if (state.hasAllFilesPermission) "Browse files" else "Allow storage access",
-                            color = c.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    }
-                    Icon(Icons.Outlined.ChevronRight, null, tint = c.accent)
+                    model.switchVolume(state.activePaneIndex, volume)
+                    navigate(0)
+                }
+            }
+            item { Section("Bookmarks") }
+            items(state.favorites.sorted()) { path ->
+                Place(path.substringAfterLast('/'), Icons.Outlined.Star, path) {
+                    model.openFolder(path); navigate(0)
+                }
+            }
+            if (root != null) {
+                items(listOf(
+                    Triple("Downloads", "Download", Icons.Outlined.Download),
+                    Triple("Documents", "Documents", Icons.Outlined.Description),
+                    Triple("Camera", "DCIM", Icons.Outlined.CameraAlt),
+                    Triple("Pictures", "Pictures", Icons.Outlined.Image),
+                    Triple("Music", "Music", Icons.Outlined.MusicNote),
+                    Triple("Videos", "Movies", Icons.Outlined.Movie)
+                )) { (label, folder, icon) ->
+                    Place(label, icon) { model.openFolder("$root/$folder"); navigate(0) }
+                }
+            }
+            item { Section("Tools") }
+            item { Place("Files", Icons.Outlined.Folder) { navigate(0) } }
+            item { Place("Network", Icons.Outlined.Lan) { navigate(1) } }
+            item { Place("Transfers", Icons.Outlined.SwapVert) { navigate(2) } }
+            item { Place("Send with Ferry", Icons.Outlined.NearMe) { navigate(2); pick() } }
+            items(listOf("data", "obb")) { folder ->
+                Place("Link Android/$folder", Icons.Outlined.CreateNewFolder) { navigate(0); saf(folder) }
+            }
+            if (state.recentFiles.isNotEmpty()) {
+                item { Section("Recents") }
+                items(state.recentFiles) { file ->
+                    Place(file.name, Icons.Outlined.History) { model.openRecent(file); navigate(0) }
                 }
             }
         }
-        item { Heading("Quick access") }
-        items(folders.chunked(3)) { group ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                group.forEachIndexed { i, (label, folder, icon) ->
-                    Surface(
-                        modifier = Modifier.weight(1f), color = c.surface, shape = MaterialTheme.shapes.large,
-                        onClick = {
-                            if (!state.hasAllFilesPermission) grant()
-                            else internal?.rootPath?.let { model.openFolder("$it/$folder"); browse() }
-                        }
-                    ) {
-                        Column(
-                            Modifier.padding(vertical = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(icon, null, tint = if (i == 1) c.secondary else c.accent, modifier = Modifier.size(26.dp))
-                            Text(label, color = c.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-        item { Heading("Favorites") }
-        if (state.favorites.isEmpty()) item {
-            HomeRow("Pin a folder", "Open a folder and tap the star", Icons.Outlined.StarBorder, browse)
-        }
-        items(state.favorites.sorted()) { path ->
-            HomeRow(path.substringAfterLast('/'), path, Icons.Outlined.Folder, { model.openFolder(path); browse() }) {
-                IconButton(onClick = { model.toggleFavorite(path) }) { Icon(Icons.Outlined.Star, "Unpin", tint = c.accent) }
-            }
-        }
-        if (state.recentFiles.isNotEmpty()) {
-            item { Heading("Recently opened") }
-            items(state.recentFiles) { file ->
-                HomeRow(file.name, file.path.substringBeforeLast('/'), Icons.Outlined.History, { model.openRecent(file); browse() })
-            }
-        }
-        item { Heading("Locations") }
-        items(state.volumes.filterNot { it.id == "internal" }) { volume ->
-            HomeRow(volume.label, volume.rootPath ?: "Linked folder", Icons.Outlined.Storage,
-                { model.switchVolume(state.activePaneIndex, volume); browse() })
-        }
-        item {
-            Row {
-                listOf("data", "obb").forEach { folder ->
-                    TextButton(onClick = { saf(folder) }, modifier = Modifier.weight(1f)) { Text("Link Android/$folder") }
-                }
-            }
-        }
-        item { Heading("Transfers") }
-        item { HomeRow("Downloads", "Add a link or view progress", Icons.Outlined.Download, transfers) }
-        item { HomeRow("Send with Ferry", "Choose files to share nearby", Icons.Outlined.NearMe, pick) }
     }
 }
 
 @Composable
-private fun Heading(label: String) {
-    Text(label, color = CrateThemeTokens.colors.text, fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+private fun Section(title: String) {
+    val c = CrateThemeTokens.colors
+    HorizontalDivider(color = c.divider)
+    Text(title, color = c.accent, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
 }
 
 @Composable
-private fun HomeRow(
-    label: String, detail: String, icon: ImageVector, open: () -> Unit,
-    trailing: @Composable () -> Unit = {},
-) {
+private fun Place(label: String, icon: ImageVector, detail: String? = null, action: () -> Unit) {
     val c = CrateThemeTokens.colors
-    Surface(onClick = open, color = c.surface, shape = MaterialTheme.shapes.medium) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, null, tint = c.accent, modifier = Modifier.background(c.accentSoft, CircleShape).padding(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(label, color = c.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(detail, color = c.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            trailing()
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = action).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Icon(icon, null, tint = c.muted, modifier = Modifier.size(23.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
+            if (detail != null) Text(detail, color = c.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

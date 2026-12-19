@@ -15,14 +15,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,12 +27,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +47,9 @@ import com.crate.explorer.ui.theme.Appearance
 import com.crate.explorer.ui.theme.CrateTheme
 import com.crate.explorer.ui.theme.CrateThemeTokens
 import com.crate.explorer.ui.transfer.TransferScreen
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -95,10 +95,23 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val uiState by viewModel.state.collectAsState()
+            var currentNav by rememberSaveable { mutableIntStateOf(0) }
+            // Progress ticks belong to Transfers. Keep the file panes out of that update loop.
+            val screenState = remember(currentNav) {
+                val showTransfers = currentNav == 2
+                viewModel.state.map { state ->
+                    if (showTransfers) state else state.copy(
+                        downloads = emptyList(),
+                        lan = state.lan.copy(lanTransfers = emptyList())
+                    )
+                }.distinctUntilChanged()
+            }
+            val uiState by screenState.collectAsState(initial = viewModel.state.value)
             CrateTheme(uiState.appearance) {
                 val colors = CrateThemeTokens.colors
-                var currentNav by rememberSaveable { mutableIntStateOf(if (uiState.lan.pendingSharePaths.isNotEmpty()) 2 else 3) }
+                val drawer = rememberDrawerState(DrawerValue.Closed)
+                val scope = rememberCoroutineScope()
+                val openDrawer: () -> Unit = { scope.launch { drawer.open() } }
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 LaunchedEffect(uiState.snackbarMessage) {
@@ -107,15 +120,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.clearSnackbar()
                 }
 
-                val wide = LocalConfiguration.current.screenWidthDp >= 720
                 var choosingTheme by rememberSaveable { mutableStateOf(false) }
-                val destinations = listOf(
-                    Triple(3, "Home", Icons.Outlined.Home),
-                    Triple(0, "Files", Icons.Outlined.Folder),
-                    Triple(1, "Network", Icons.Outlined.Wifi),
-                    Triple(2, "Transfers", Icons.Outlined.Download),
-                )
-                BackHandler(currentNav != 3) { currentNav = 3 }
+                BackHandler(currentNav != 0) { currentNav = 0 }
                 LaunchedEffect(uiState.lan.pendingSharePaths) {
                     if (uiState.lan.pendingSharePaths.isNotEmpty()) currentNav = 2
                 }
@@ -147,42 +153,30 @@ class MainActivity : ComponentActivity() {
                         confirmButton = { TextButton(onClick = { choosingTheme = false }) { Text("Done") } }
                     )
                 }
-                Row(Modifier.fillMaxSize()) {
-                    if (wide) {
-                        NavigationRail(containerColor = colors.frame, modifier = Modifier.width(80.dp)) {
-                            destinations.forEach { (id, label, icon) ->
-                                NavigationRailItem(
-                                    selected = currentNav == id, onClick = { currentNav = id },
-                                    icon = { Icon(icon, null) }, label = { Text(label) }
-                                )
-                            }
-                        }
+                ModalNavigationDrawer(
+                    drawerState = drawer,
+                    gesturesEnabled = drawer.isOpen,
+                    drawerContent = {
+                        PlacesDrawer(uiState, viewModel,
+                            navigate = { route ->
+                                currentNav = route
+                                scope.launch { drawer.close() }
+                            },
+                            appearance = { choosingTheme = true },
+                            saf = { requestSafFolder(it) },
+                            pick = { pickFilesLauncher.launch(arrayOf("*/*")) }
+                        )
                     }
+                ) {
                     Scaffold(
-                        modifier = Modifier.weight(1f),
-                        containerColor = colors.shell,
+                        containerColor = colors.surface,
                         topBar = {
-                            if (currentNav == 3 || LocalConfiguration.current.screenHeightDp >= 500) {
-                                Row(
-                                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp).heightIn(min = 56.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (currentNav == 3) {
-                                        androidx.compose.foundation.Image(
-                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_fg),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(44.dp)
-                                        )
-                                        Spacer(Modifier.width(2.dp))
-                                    }
-                                    Text(
-                                        if (currentNav == 3) "Crate" else destinations.first { it.first == currentNav }.second,
-                                        fontSize = 25.sp, color = colors.text, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(onClick = { choosingTheme = true }) {
-                                        Icon(Icons.Outlined.Palette, "Appearance", tint = colors.accent)
-                                    }
+                            if (currentNav != 0) {
+                                Row(Modifier.fillMaxWidth().background(colors.toolbar).statusBarsPadding().height(56.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = openDrawer) { Icon(Icons.Outlined.Menu, "Navigation", tint = Color.White) }
+                                    Text(if (currentNav == 1) "Network" else "Transfers",
+                                        fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.Medium)
                                 }
                             }
                         },
@@ -197,28 +191,12 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         },
-                        bottomBar = {
-                            if (!wide) {
-                                NavigationBar(containerColor = colors.frame, tonalElevation = 0.dp) {
-                                    destinations.forEach { (id, label, icon) ->
-                                        NavigationBarItem(
-                                            selected = currentNav == id, onClick = { currentNav = id },
-                                            icon = { Icon(icon, null) },
-                                            label = { Text(label, maxLines = 1, fontSize = 11.sp) },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                indicatorColor = colors.accentSoft, selectedIconColor = colors.accent,
-                                                selectedTextColor = colors.accent, unselectedIconColor = colors.muted,
-                                                unselectedTextColor = colors.muted
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                     ) { padding ->
                         Column(modifier = Modifier.padding(padding).imePadding()) {
                             // Show incoming Ferry offers from any tab so they're never missed
                             if (currentNav != 2 && uiState.lan.incomingOffers.isNotEmpty()) {
+                                if (currentNav == 0) Spacer(Modifier.statusBarsPadding())
                                 val offer = uiState.lan.incomingOffers.first()
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
@@ -280,17 +258,10 @@ class MainActivity : ComponentActivity() {
 
                             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                 when (currentNav) {
-                                    3 -> HomeScreen(
-                                        uiState, viewModel,
-                                        browse = { currentNav = 0 },
-                                        grant = { requestAllFilesAccess() },
-                                        transfers = { currentNav = 2 },
-                                        pick = { pickFilesLauncher.launch(arrayOf("*/*")) },
-                                        saf = { requestSafFolder(it) },
-                                    )
                                     0 -> DualPaneScreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
+                                        openDrawer = openDrawer,
                                         onRequestAllFilesAccess = { requestAllFilesAccess() },
                                         onOpenTransfersTab = { currentNav = 2 }
                                     )
@@ -305,6 +276,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+
+                BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
 
                 // Global 6-digit Ferry pairing confirmation dialog
                 uiState.lan.pairingPrompt?.let { prompt ->

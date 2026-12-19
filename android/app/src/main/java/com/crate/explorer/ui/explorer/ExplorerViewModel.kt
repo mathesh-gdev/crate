@@ -49,6 +49,7 @@ data class PaneTab(
     val location: PaneLocation,
     val entries: List<FileEntry> = emptyList(),
     val loading: Boolean = false,
+    val scanId: Long = 0,
     val error: String? = null,
     val selectedIds: Set<String> = emptySet(),
     val dirStats: String? = null,
@@ -147,6 +148,7 @@ data class ExplorerUiState(
 
 class ExplorerViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val scanIds = java.util.concurrent.atomic.AtomicLong()
     private val repo = StorageRepo(application)
     private val apkManager = ApkManager(application)
     private val smbClient = SmbClient()
@@ -201,8 +203,10 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
             _state.update { it.copy(network = it.network.copy(wifiIp = ip)) }
         }
         refreshVolumes()
-        refreshPane(0)
-        refreshPane(1)
+        if (state.value.hasAllFilesPermission) {
+            refreshPane(0)
+            refreshPane(1)
+        }
     }
 
     override fun onCleared() {
@@ -229,6 +233,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     fun recheckPermissions() {
         val granted = checkAllFilesPermission()
+        if (granted == state.value.hasAllFilesPermission) return
         _state.update { it.copy(hasAllFilesPermission = granted) }
         refreshVolumes()
         refreshPane(0)
@@ -293,8 +298,11 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     fun buildSafInitialUri(subFolder: String): Uri = repo.buildSafInitialUri(subFolder)
 
     fun onSafTreeGranted(paneIndex: Int, uri: Uri) {
-        repo.persistTreeUri(uri)
-        refreshVolumes()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { repo.persistTreeUri(uri) }
+                .onFailure { postMessage("Could not keep access to this folder") }
+            refreshVolumes()
+        }
         val label = uri.lastPathSegment?.substringAfter(':') ?: "SAF Storage"
         navigateTab(
             paneIndex,
@@ -329,7 +337,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         val pane = paneOf(paneIndex)
         if (pane.tabs.size <= 1) return
         val nextTabs = pane.tabs.toMutableList().apply { removeAt(tabIndex) }
-        val nextIndex = pane.activeTabIndex.coerceAtMost(nextTabs.lastIndex)
+        val nextIndex = (if (tabIndex < pane.activeTabIndex) pane.activeTabIndex - 1 else pane.activeTabIndex).coerceAtMost(nextTabs.lastIndex)
         updatePane(paneIndex) { it.copy(tabs = nextTabs, activeTabIndex = nextIndex) }
     }
 
@@ -353,10 +361,18 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun jumpTo(paneIndex: Int, location: PaneLocation, title: String) {
+        if (paneOf(paneIndex).activeTab.location != location) navigateTab(paneIndex, location, title)
+    }
+
     fun refreshPane(paneIndex: Int) {
         val tab = paneOf(paneIndex).activeTab
         val showHidden = _state.value.showHidden
-        updateActiveTab(paneIndex) { it.copy(loading = true, error = null) }
+        val scan = scanIds.incrementAndGet()
+        updateActiveTab(paneIndex) {
+            if (it.id == tab.id && it.location == tab.location) it.copy(loading = true, error = null, scanId = scan)
+            else it
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val result = runCatching {
                 when (val loc = tab.location) {
@@ -365,16 +381,16 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                     is PaneLocation.ArchiveVirtualDir -> listArchiveFolder(loc)
                 }
             }
-            result.onSuccess { list ->
-                updateActiveTab(paneIndex) {
-                    if (it.id != tab.id || it.location != tab.location) return@updateActiveTab it
-                    it.copy(entries = list, loading = false, error = null, selectedIds = emptySet())
-                }
-            }.onFailure { err ->
-                updateActiveTab(paneIndex) {
-                    if (it.id != tab.id || it.location != tab.location) return@updateActiveTab it
-                    it.copy(loading = false, error = err.message ?: "Failed to read folder")
-                }
+            // A slow provider must never deliver old entries into another tab.
+            updatePane(paneIndex) { pane ->
+                val index = pane.tabs.indexOfFirst { it.id == tab.id && it.scanId == scan }
+                if (index < 0) return@updatePane pane
+                val current = pane.tabs[index]
+                val next = result.fold(
+                    onSuccess = { list -> current.copy(entries = list, loading = false, error = null, selectedIds = emptySet()) },
+                    onFailure = { err -> current.copy(loading = false, error = err.message ?: "Failed to read folder") }
+                )
+                pane.copy(tabs = pane.tabs.toMutableList().apply { set(index, next) })
             }
         }
     }
@@ -578,10 +594,10 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun selectAll(paneIndex: Int) {
+    fun selectAll(paneIndex: Int, visible: List<FileEntry>) {
         updateActiveTab(paneIndex) { tab ->
-            val all = tab.entries.map { it.id }.toSet()
-            tab.copy(selectedIds = if (tab.selectedIds.size == all.size) emptySet() else all)
+            val all = visible.mapTo(mutableSetOf()) { it.id }
+            tab.copy(selectedIds = if (tab.selectedIds == all) emptySet() else all)
         }
     }
 
@@ -756,7 +772,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
             runCatching { CrateRustBridge.scanDir(loc.path) }
                 .onSuccess { stats ->
                     val msg = "${stats.fileCount} files, ${stats.dirCount} dirs (${formatBytes(stats.totalBytes.toLong())})"
-                    updateActiveTab(paneIndex) { it.copy(dirStats = msg) }
+                    updateActiveTab(paneIndex) { if (it.location == loc) it.copy(dirStats = msg) else it }
                 }
                 .onFailure { postMessage("Scan failed: ${it.message}") }
         }
@@ -1332,6 +1348,8 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         CrateTransferService.update(app, "Crate Accelerator", "Downloading ${task.fileName}")
 
         viewModelScope.launch(Dispatchers.IO) {
+            var lastTick = 0L
+            var lastPhase = ""
             val result = runCatching {
                 CrateRustBridge.downloadSegmented(
                     url = task.url,
@@ -1339,7 +1357,11 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                     fileName = task.fileName.ifBlank { null },
                     expectedSha256 = task.expectedSha256,
                     handle = handle,
-                    onProgress = { info: DownloadStatusInfo ->
+                    onProgress = progress@{ info: DownloadStatusInfo ->
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastTick < 150 && info.phase == lastPhase) return@progress
+                        lastPhase = info.phase
+                        lastTick = now
                         updateDownload(task.id) { cur ->
                             cur.copy(
                                 phase = info.phase,
@@ -1456,7 +1478,8 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     private fun navigateTab(paneIndex: Int, location: PaneLocation, title: String) {
         updateActiveTab(paneIndex) {
-            it.copy(location = location, title = title, selectedIds = emptySet(), dirStats = null, filterQuery = "")
+            it.copy(location = location, title = title, selectedIds = emptySet(), dirStats = null,
+                filterQuery = "", entries = emptyList(), loading = true, error = null, scanId = 0)
         }
         refreshPane(paneIndex)
     }

@@ -25,6 +25,8 @@ enum class Appearance { System, Dark, Light, Black, Dynamic }
 @Immutable
 data class CrateColors(
     val isDark: Boolean,
+    val toolbar: Color,
+    val breadcrumb: Color,
     val shell: Color,
     val frame: Color,
     val surface: Color,
@@ -46,6 +48,8 @@ data class CrateColors(
 
 private val DarkCrateColors = CrateColors(
     isDark = true,
+    toolbar = Color(0xFF154D50),
+    breadcrumb = Color(0xFF103C40),
     shell = Color(0xFF0B1110),
     frame = Color(0xFF101A18),
     surface = Color(0xFF121E1B),
@@ -67,6 +71,8 @@ private val DarkCrateColors = CrateColors(
 
 private val LightCrateColors = CrateColors(
     isDark = false,
+    toolbar = Color(0xFF007E86),
+    breadcrumb = Color(0xFF00686F),
     shell = Color(0xFFEAF3EF),
     frame = Color(0xFFF5FAF8),
     surface = Color.White,
@@ -137,6 +143,8 @@ fun CrateTheme(
     } else null
     val crateColors = when {
         dynamic != null -> base.copy(
+            toolbar = if (darkTheme) dynamic.primaryContainer else dynamic.primary,
+            breadcrumb = if (darkTheme) dynamic.surfaceContainerHighest else dynamic.secondary,
             shell = dynamic.background, frame = dynamic.surfaceContainerLow,
             surface = dynamic.surface, elevated = dynamic.surfaceContainerHigh,
             text = dynamic.onSurface, muted = dynamic.onSurfaceVariant, faint = dynamic.onSurfaceVariant,
@@ -146,6 +154,7 @@ fun CrateTheme(
             accentBorder = dynamic.primary.copy(alpha = .45f), danger = dynamic.error,
         )
         appearance == Appearance.Black -> base.copy(
+            toolbar = Color.Black, breadcrumb = Color(0xFF141414),
             shell = Color.Black, frame = Color.Black, surface = Color.Black,
             input = Color.Black, elevated = Color(0xFF101614)
         )
@@ -168,7 +177,7 @@ fun CrateTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val insets = WindowCompat.getInsetsController(window, view)
-            insets.isAppearanceLightStatusBars = !darkTheme
+            insets.isAppearanceLightStatusBars = false
             insets.isAppearanceLightNavigationBars = !darkTheme
         }
     }
