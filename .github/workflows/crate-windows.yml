@@ -76,7 +76,9 @@ jobs:
               old = version(subprocess.check_output(["git", "show", before + ":Cargo.toml"]).decode())
               new = version(Path("Cargo.toml").read_text(encoding="utf-8"))
               print(f"Workspace version {old} -> {new}")
-              if new > old:
+              # Reset the inherited upstream beta only on the first Crate stable push.
+              first_stable = before == "0e49f174588e20cc087ceccbfdf1f3baf1e5dfc4" and str(new) == "1.0.0"
+              if new > old or first_stable:
                   with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
                       print(f"version={new}", file=out)
           '@ | python -
