@@ -75,7 +75,7 @@ fun NetworkScreen(
         // 1.dp-bordered segmented mode tabs
         Surface(
             color = colors.frame,
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -93,19 +93,19 @@ fun NetworkScreen(
                     val selected = mode == idx
                     Surface(
                         onClick = { mode = idx },
-                        shape = RoundedCornerShape(4.dp),
-                        color = if (selected) colors.elevated else Color.Transparent,
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) colors.accentSoft else Color.Transparent,
                         border = if (selected) BorderStroke(1.dp, colors.accentBorder) else null,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                             Text(
                                 text = label,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) colors.text else colors.muted,
+                                color = if (selected) colors.accent else colors.muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -125,7 +125,7 @@ fun NetworkScreen(
         net.error?.let { err ->
             Surface(
                 color = colors.dangerSoft,
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -142,7 +142,7 @@ fun NetworkScreen(
             0 -> {
                 val p = net.smbProfile
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -154,7 +154,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSmbProfile(p.copy(host = it)) },
                                 label = { Text("Host / IP") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(1f)
@@ -164,7 +164,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSmbProfile(p.copy(share = it)) },
                                 label = { Text("Share") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(1f)
@@ -176,7 +176,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSmbProfile(p.copy(username = it)) },
                                 label = { Text("Username") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(1f)
                             )
@@ -185,7 +185,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSmbProfile(p.copy(password = it)) },
                                 label = { Text("Password") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 visualTransformation = PasswordVisualTransformation(),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(1f)
@@ -194,10 +194,10 @@ fun NetworkScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { viewModel.connectAndListSmb("") },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
-                                    contentColor = Color.White
+                                    contentColor = colors.onAccent
                                 ),
                                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                             ) {
@@ -205,7 +205,7 @@ fun NetworkScreen(
                             }
                             OutlinedButton(
                                 onClick = { viewModel.uploadSelectedToSmb() },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, colors.border),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = colors.elevated,
@@ -232,7 +232,7 @@ fun NetworkScreen(
             1 -> {
                 val p = net.sftpProfile
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -244,7 +244,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSftpProfile(p.copy(host = it)) },
                                 label = { Text("Host / IP") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(2f)
@@ -254,7 +254,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSftpProfile(p.copy(port = it.toIntOrNull() ?: 22)) },
                                 label = { Text("Port") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 textStyle = TextStyle(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 13.sp,
@@ -270,7 +270,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSftpProfile(p.copy(username = it)) },
                                 label = { Text("Username") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(1f)
                             )
@@ -279,7 +279,7 @@ fun NetworkScreen(
                                 onValueChange = { viewModel.updateSftpProfile(p.copy(password = it)) },
                                 label = { Text("Password") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 visualTransformation = PasswordVisualTransformation(),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.weight(1f)
@@ -288,10 +288,10 @@ fun NetworkScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { viewModel.connectAndListSftp(p.remotePath) },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
-                                    contentColor = Color.White
+                                    contentColor = colors.onAccent
                                 ),
                                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                             ) {
@@ -299,7 +299,7 @@ fun NetworkScreen(
                             }
                             OutlinedButton(
                                 onClick = { viewModel.uploadSelectedToSftp() },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, colors.border),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = colors.elevated,
@@ -325,7 +325,7 @@ fun NetworkScreen(
             }
             2 -> {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -345,7 +345,7 @@ fun NetworkScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (net.wifiServerRunning) colors.accentSoft else colors.frame,
                                 border = BorderStroke(1.dp, if (net.wifiServerRunning) colors.accentBorder else colors.border)
                             ) {
@@ -366,7 +366,7 @@ fun NetworkScreen(
                         )
                         Surface(
                             color = colors.input,
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, colors.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -394,10 +394,10 @@ fun NetworkScreen(
                         }
                         Button(
                             onClick = { viewModel.toggleWifiFileServer() },
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (net.wifiServerRunning) colors.danger else colors.accent,
-                                contentColor = Color.White
+                                contentColor = colors.onAccent
                             ),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                         ) {
@@ -422,7 +422,7 @@ private fun RemoteFileList(
     onOpen: (RemoteEntry) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(18.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxSize()
@@ -447,7 +447,7 @@ private fun RemoteFileList(
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = onUp,
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, colors.border),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = colors.elevated,

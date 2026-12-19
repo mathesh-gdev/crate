@@ -1,6 +1,7 @@
 package com.crate.explorer.ui.explorer
 
 import android.Manifest
+import com.crate.explorer.ui.theme.Appearance
 import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -128,6 +129,9 @@ data class ExplorerUiState(
     val leftPane: PaneState,
     val rightPane: PaneState,
     val activePaneIndex: Int = 0,
+    val appearance: Appearance = Appearance.System,
+    val favorites: Set<String> = emptySet(),
+    val recentFiles: List<FileEntry> = emptyList(),
     val volumes: List<StorageVolumeInfo> = emptyList(),
     val showHidden: Boolean = false,
     val hasAllFilesPermission: Boolean = true,
@@ -167,18 +171,35 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                     PaneTab(
                         title = "Downloads",
                         location = PaneLocation.LocalDir(
-                            File(defaultRoot, "Download").takeIf { it.exists() }?.absolutePath ?: defaultRoot
+                            File(defaultRoot, "Download").absolutePath
                         )
                     )
                 )
             ),
             hasAllFilesPermission = checkAllFilesPermission(),
-            network = NetworkUiState(wifiRootPath = defaultRoot, wifiIp = wifiServer.localIpAddress()),
+            network = NetworkUiState(wifiRootPath = defaultRoot, wifiIp = ""),
         )
     )
     val state: StateFlow<ExplorerUiState> = _state.asStateFlow()
 
+    private val preferences by lazy {
+        getApplication<Application>().getSharedPreferences("appearance_and_places", 0)
+    }
+    private val settingsIo = Dispatchers.IO.limitedParallelism(1)
+
     init {
+        viewModelScope.launch(settingsIo) {
+            val mode = preferences.getString("mode", null)
+            val pins = preferences.getStringSet("pins", emptySet()).orEmpty().toSet()
+            _state.update { it.copy(
+                appearance = Appearance.entries.firstOrNull { choice -> choice.name == mode } ?: Appearance.System,
+                favorites = pins,
+            ) }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val ip = wifiServer.localIpAddress()
+            _state.update { it.copy(network = it.network.copy(wifiIp = ip)) }
+        }
         refreshVolumes()
         refreshPane(0)
         refreshPane(1)
@@ -216,6 +237,36 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     fun clearSnackbar() {
         _state.update { it.copy(snackbarMessage = null) }
+    }
+
+    fun setAppearance(mode: Appearance) {
+        viewModelScope.launch(settingsIo) {
+            _state.update { it.copy(appearance = mode) }
+            preferences.edit().putString("mode", mode.name).apply()
+        }
+    }
+
+    fun toggleFavorite(path: String) {
+        viewModelScope.launch(settingsIo) {
+            val pins = state.value.favorites
+            val next = if (path in pins) pins - path else pins + path
+            _state.update { it.copy(favorites = next) }
+            preferences.edit().putStringSet("pins", next).apply()
+        }
+    }
+
+    fun openFolder(path: String) {
+        val pane = state.value.activePaneIndex
+        viewModelScope.launch(Dispatchers.IO) {
+            val dir = File(path)
+            if (dir.isDirectory && dir.canRead()) {
+                navigateTab(pane, PaneLocation.LocalDir(path), dir.name)
+            } else postMessage("Folder unavailable: ${dir.name}")
+        }
+    }
+
+    fun clearSelection(paneIndex: Int) {
+        updateActiveTab(paneIndex) { it.copy(selectedIds = emptySet()) }
     }
 
     fun setActivePane(paneIndex: Int) {
@@ -316,10 +367,12 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
             }
             result.onSuccess { list ->
                 updateActiveTab(paneIndex) {
+                    if (it.id != tab.id || it.location != tab.location) return@updateActiveTab it
                     it.copy(entries = list, loading = false, error = null, selectedIds = emptySet())
                 }
             }.onFailure { err ->
                 updateActiveTab(paneIndex) {
+                    if (it.id != tab.id || it.location != tab.location) return@updateActiveTab it
                     it.copy(loading = false, error = err.message ?: "Failed to read folder")
                 }
             }
@@ -332,17 +385,29 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
             is PaneLocation.LocalDir -> {
                 val cur = File(loc.path)
                 val parent = cur.parentFile ?: return false
-                loc.path != defaultRoot && parent.canRead()
+                loc.path != defaultRoot && parent.path != "/storage/emulated" && parent.path != "/storage"
             }
             is PaneLocation.SafTreeDir -> loc.ancestors.isNotEmpty()
             is PaneLocation.ArchiveVirtualDir -> true
         }
     }
 
+    fun openRecent(entry: FileEntry) {
+        val index = state.value.activePaneIndex
+        val parent = File(entry.path).parentFile ?: return
+        navigateTab(index, PaneLocation.LocalDir(parent.path), parent.name)
+        openEntry(index, entry)
+    }
+
     fun openEntry(paneIndex: Int, entry: FileEntry) {
         val tab = paneOf(paneIndex).activeTab
         when (val loc = tab.location) {
             is PaneLocation.LocalDir -> {
+                if (!entry.isDir) {
+                    _state.update { current ->
+                        current.copy(recentFiles = (listOf(entry) + current.recentFiles.filterNot { it.path == entry.path }).take(8))
+                    }
+                }
                 if (entry.isDir) {
                     navigateTab(paneIndex, PaneLocation.LocalDir(entry.path), entry.name)
                 } else if (entry.isApkPackage) {
@@ -452,15 +517,13 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         when (val loc = tab.location) {
             is PaneLocation.LocalDir -> {
                 val parent = File(loc.path).parentFile ?: return
-                if (!parent.canRead()) {
-                    postMessage("At root storage boundary")
-                    return
+                if (!canNavigateUp(paneIndex)) return
+                viewModelScope.launch(Dispatchers.IO) {
+                    if (!parent.canRead()) postMessage("At root storage boundary")
+                    else if (paneOf(paneIndex).activeTab.location == loc) {
+                        navigateTab(paneIndex, PaneLocation.LocalDir(parent.absolutePath), parent.name.ifBlank { "/" })
+                    }
                 }
-                navigateTab(
-                    paneIndex,
-                    PaneLocation.LocalDir(parent.absolutePath),
-                    parent.name.ifBlank { "/" }
-                )
             }
             is PaneLocation.SafTreeDir -> {
                 val prev = loc.ancestors.lastOrNull() ?: return

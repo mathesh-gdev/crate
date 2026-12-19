@@ -92,7 +92,7 @@ fun TransferScreen(
         // 1.dp-bordered segmented mode tabs (Downloads / Ferry LAN)
         Surface(
             color = colors.frame,
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -112,19 +112,19 @@ fun TransferScreen(
                     val selected = mode == idx
                     Surface(
                         onClick = { mode = idx },
-                        shape = RoundedCornerShape(4.dp),
-                        color = if (selected) colors.elevated else Color.Transparent,
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) colors.accentSoft else Color.Transparent,
                         border = if (selected) BorderStroke(1.dp, colors.accentBorder) else null,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text(
                                 text = label,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) colors.text else colors.muted,
+                                color = if (selected) colors.accent else colors.muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -142,7 +142,7 @@ fun TransferScreen(
                 // Section 1: 8-Stream Download Accelerator
                 item {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -162,7 +162,7 @@ fun TransferScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = colors.frame,
                                     border = BorderStroke(1.dp, colors.border)
                                 ) {
@@ -181,7 +181,7 @@ fun TransferScreen(
                                 onValueChange = { downloadUrl = it },
                                 label = { Text("Paste http:// or https:// download URL") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
                                 colors = crateTextFieldColors(colors),
                                 modifier = Modifier.fillMaxWidth()
@@ -192,10 +192,10 @@ fun TransferScreen(
                                     viewModel.startSegmentedDownload(downloadUrl)
                                     downloadUrl = ""
                                 },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
-                                    contentColor = Color.White,
+                                    contentColor = colors.onAccent,
                                     disabledContainerColor = colors.elevated,
                                     disabledContentColor = colors.faint
                                 ),
@@ -215,7 +215,7 @@ fun TransferScreen(
                 if (uiState.downloads.isEmpty()) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = colors.surface,
                             border = BorderStroke(1.dp, colors.border),
                             modifier = Modifier.fillMaxWidth()
@@ -237,7 +237,7 @@ fun TransferScreen(
 
                 items(uiState.downloads, key = { it.id }) { task ->
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -262,7 +262,7 @@ fun TransferScreen(
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         Surface(
-                                            shape = RoundedCornerShape(4.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = colors.frame,
                                             border = BorderStroke(1.dp, colors.border)
                                         ) {
@@ -336,7 +336,7 @@ fun TransferScreen(
                 // Section 2: Ferry LAN Share (Windows <-> Android via QUIC + _crate._udp.local.)
                 item {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -356,7 +356,7 @@ fun TransferScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = if (lan.running) colors.accentSoft else colors.frame,
                                     border = BorderStroke(1.dp, if (lan.running) colors.accentBorder else colors.border)
                                 ) {
@@ -380,10 +380,10 @@ fun TransferScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = { if (lan.running) viewModel.stopLanNode() else viewModel.startLanNode() },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (lan.running) colors.danger else colors.accent,
-                                        contentColor = Color.White
+                                        contentColor = colors.onAccent
                                     ),
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
@@ -395,7 +395,7 @@ fun TransferScreen(
                                 if (lan.running) {
                                     OutlinedButton(
                                         onClick = { viewModel.refreshLanPeers() },
-                                        shape = RoundedCornerShape(4.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         border = BorderStroke(1.dp, colors.border),
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             containerColor = colors.elevated,
@@ -413,7 +413,7 @@ fun TransferScreen(
                             // 1.dp-bordered visibility segmented selector
                             Surface(
                                 color = colors.frame,
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, colors.border),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -429,8 +429,8 @@ fun TransferScreen(
                                         val selected = lan.visibility == vis
                                         Surface(
                                             onClick = { viewModel.setLanVisibility(vis) },
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = if (selected) colors.elevated else Color.Transparent,
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (selected) colors.accentSoft else Color.Transparent,
                                             border = if (selected) BorderStroke(1.dp, colors.accentBorder) else null,
                                             modifier = Modifier.weight(1f).heightIn(min = 38.dp)
                                         ) {
@@ -439,7 +439,7 @@ fun TransferScreen(
                                                     text = label,
                                                     fontSize = 11.sp,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                    color = if (selected) colors.text else colors.muted,
+                                                    color = if (selected) colors.accent else colors.muted,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -465,7 +465,7 @@ fun TransferScreen(
                                 )
                                 OutlinedButton(
                                     onClick = onPickFilesForLan,
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, colors.border),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = colors.elevated,
@@ -491,7 +491,7 @@ fun TransferScreen(
                                     onValueChange = { directPeerAddr = it },
                                     label = { Text("Direct IP:port (optional)") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     textStyle = TextStyle(
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp,
@@ -506,7 +506,7 @@ fun TransferScreen(
                                         val items = lan.pendingSharePaths.ifEmpty { viewModel.selectedLocalPathsInActivePane() }
                                         viewModel.sendToAddress(directPeerAddr, items)
                                     },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(
                                         1.dp,
                                         if (directPeerAddr.isNotBlank()) colors.accentBorder else colors.border
@@ -529,7 +529,7 @@ fun TransferScreen(
                 // Incoming Offers
                 items(lan.incomingOffers, key = { it.id.toLong() }) { offer ->
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.accentSoft,
                         border = BorderStroke(1.dp, colors.accentBorder),
                         modifier = Modifier.fillMaxWidth()
@@ -546,18 +546,18 @@ fun TransferScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = { viewModel.acceptOffer(offer.id) },
-                                    shape = RoundedCornerShape(4.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White),
-                                    modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) {
                                     Text("Accept", fontWeight = FontWeight.SemiBold)
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.rejectOffer(offer.id) },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, colors.border),
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.elevated, contentColor = colors.text),
-                                    modifier = Modifier.heightIn(min = 42.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text("Reject")
                                 }
@@ -569,7 +569,7 @@ fun TransferScreen(
                 // Discovered Peers
                 items(lan.peers, key = { it.id }) { peer ->
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -592,7 +592,7 @@ fun TransferScreen(
                             if (!peer.trusted) {
                                 OutlinedButton(
                                     onClick = { viewModel.pairPeer(peer.id) },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, colors.border),
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.elevated, contentColor = colors.text),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -606,8 +606,8 @@ fun TransferScreen(
                                     val items = lan.pendingSharePaths.ifEmpty { viewModel.selectedLocalPathsInActivePane() }
                                     viewModel.sendToPeer(peer.id, items)
                                 },
-                                shape = RoundedCornerShape(4.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 modifier = Modifier.heightIn(min = 40.dp)
                             ) {
@@ -620,7 +620,7 @@ fun TransferScreen(
                 // Active LAN Transfer Items
                 items(lan.lanTransfers, key = { it.id }) { tr ->
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()

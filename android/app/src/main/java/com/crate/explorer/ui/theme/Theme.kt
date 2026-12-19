@@ -20,14 +20,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-val CrateOrange = Color(0xFFEA580C)
-val CarbonGraphite = Color(0xFF18181B)
-val CarbonSurface = Color(0xFF202025)
-val CarbonBorder = Color(0xFF2A2A30)
-val CrispOffWhite = Color(0xFFF4F4F5)
-val LightCard = Color(0xFFFFFFFF)
-val MutedZinc = Color(0xFFA1A1AA)
-val MutedSlate = Color(0xFF52525B)
+enum class Appearance { System, Dark, Light, Black, Dynamic }
 
 @Immutable
 data class CrateColors(
@@ -43,6 +36,8 @@ data class CrateColors(
     val muted: Color,
     val faint: Color,
     val accent: Color,
+    val onAccent: Color,
+    val secondary: Color,
     val accentSoft: Color,
     val accentBorder: Color,
     val danger: Color,
@@ -51,40 +46,44 @@ data class CrateColors(
 
 private val DarkCrateColors = CrateColors(
     isDark = true,
-    shell = Color(0xFF0F0F12),
-    frame = Color(0xFF141417),
-    surface = Color(0xFF18181B),
-    elevated = Color(0xFF202025),
-    input = Color(0xFF111114),
-    border = Color(0xFF2A2A30),
-    divider = Color(0xFF232329),
-    text = Color(0xFFF4F4F5),
-    muted = Color(0xFFA1A1AA),
-    faint = Color(0xFF71717A),
-    accent = Color(0xFFEA580C),
-    accentSoft = Color(0x24EA580C),
-    accentBorder = Color(0x80EA580C),
-    danger = Color(0xFFEF4444),
-    dangerSoft = Color(0x22EF4444),
+    shell = Color(0xFF0B1110),
+    frame = Color(0xFF101A18),
+    surface = Color(0xFF121E1B),
+    elevated = Color(0xFF182522),
+    input = Color(0xFF0B1512),
+    border = Color(0xFF2E443E),
+    divider = Color(0xFF23342F),
+    text = Color(0xFFEDF7F3),
+    muted = Color(0xFFA5BDB5),
+    faint = Color(0xFF859F96),
+    accent = Color(0xFF38E8AE),
+    onAccent = Color(0xFF03291E),
+    secondary = Color(0xFF82C2FF),
+    accentSoft = Color(0x2338E8AE),
+    accentBorder = Color(0x7038E8AE),
+    danger = Color(0xFFFF938F),
+    dangerSoft = Color(0x22FF938F),
 )
 
 private val LightCrateColors = CrateColors(
     isDark = false,
-    shell = Color(0xFFE4E4E7),
-    frame = Color(0xFFECECEF),
-    surface = Color(0xFFF4F4F5),
-    elevated = Color(0xFFFFFFFF),
-    input = Color(0xFFFFFFFF),
-    border = Color(0xFFD4D4D8),
-    divider = Color(0xFFE4E4E7),
-    text = Color(0xFF18181B),
-    muted = Color(0xFF52525B),
-    faint = Color(0xFF71717A),
-    accent = Color(0xFFEA580C),
-    accentSoft = Color(0x18EA580C),
-    accentBorder = Color(0x70EA580C),
-    danger = Color(0xFFDC2626),
-    dangerSoft = Color(0x18DC2626),
+    shell = Color(0xFFEAF3EF),
+    frame = Color(0xFFF5FAF8),
+    surface = Color.White,
+    elevated = Color(0xFFF3F9F6),
+    input = Color.White,
+    border = Color(0xFFC2D7CF),
+    divider = Color(0xFFDFEBE6),
+    text = Color(0xFF10251F),
+    muted = Color(0xFF415F54),
+    faint = Color(0xFF546F65),
+    accent = Color(0xFF006B50),
+    onAccent = Color.White,
+    secondary = Color(0xFF235F9C),
+    accentSoft = Color(0x1800916A),
+    accentBorder = Color(0x64006B50),
+    danger = Color(0xFFAC2731),
+    dangerSoft = Color(0x18AC2731),
 )
 
 val LocalCrateColors = staticCompositionLocalOf { DarkCrateColors }
@@ -112,67 +111,59 @@ fun crateTextFieldColors(colors: CrateColors = LocalCrateColors.current): TextFi
         cursorColor = colors.accent,
     )
 
-private val DarkPalette = darkColorScheme(
-    primary = DarkCrateColors.accent,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF33180A),
-    onPrimaryContainer = Color(0xFFFDBA74),
-    secondary = Color(0xFFFB923C),
-    onSecondary = DarkCrateColors.shell,
-    background = DarkCrateColors.shell,
-    onBackground = DarkCrateColors.text,
-    surface = DarkCrateColors.surface,
-    onSurface = DarkCrateColors.text,
-    surfaceVariant = DarkCrateColors.elevated,
-    onSurfaceVariant = DarkCrateColors.muted,
-    surfaceContainer = DarkCrateColors.frame,
-    surfaceContainerLow = DarkCrateColors.shell,
-    surfaceContainerHigh = DarkCrateColors.elevated,
-    surfaceContainerHighest = DarkCrateColors.elevated,
-    outline = DarkCrateColors.border,
-    outlineVariant = DarkCrateColors.divider,
-    error = DarkCrateColors.danger,
-    onError = Color.White,
-)
-
-private val LightPalette = lightColorScheme(
-    primary = LightCrateColors.accent,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFEDD5),
-    onPrimaryContainer = Color(0xFF7C2D12),
-    secondary = Color(0xFFC2410C),
-    onSecondary = Color.White,
-    background = LightCrateColors.shell,
-    onBackground = LightCrateColors.text,
-    surface = LightCrateColors.surface,
-    onSurface = LightCrateColors.text,
-    surfaceVariant = LightCrateColors.elevated,
-    onSurfaceVariant = LightCrateColors.muted,
-    surfaceContainer = LightCrateColors.frame,
-    surfaceContainerLow = LightCrateColors.shell,
-    surfaceContainerHigh = LightCrateColors.elevated,
-    surfaceContainerHighest = LightCrateColors.elevated,
-    outline = LightCrateColors.border,
-    outlineVariant = LightCrateColors.divider,
-    error = LightCrateColors.danger,
-    onError = Color.White,
-)
-
-private val WorkbenchShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(6.dp),
-    large = RoundedCornerShape(6.dp),
-    extraLarge = RoundedCornerShape(8.dp),
+private val CarbonShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
 fun CrateTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    appearance: Appearance = Appearance.System,
     content: @Composable () -> Unit
 ) {
-    val crateColors = if (darkTheme) DarkCrateColors else LightCrateColors
+    val darkTheme = when (appearance) {
+        Appearance.Dark, Appearance.Black -> true
+        Appearance.Light -> false
+        else -> isSystemInDarkTheme()
+    }
     val view = LocalView.current
+    val base = if (darkTheme) DarkCrateColors else LightCrateColors
+    val dynamic = if (appearance == Appearance.Dynamic && android.os.Build.VERSION.SDK_INT >= 31) {
+        if (darkTheme) androidx.compose.material3.dynamicDarkColorScheme(view.context)
+        else androidx.compose.material3.dynamicLightColorScheme(view.context)
+    } else null
+    val crateColors = when {
+        dynamic != null -> base.copy(
+            shell = dynamic.background, frame = dynamic.surfaceContainerLow,
+            surface = dynamic.surface, elevated = dynamic.surfaceContainerHigh,
+            text = dynamic.onSurface, muted = dynamic.onSurfaceVariant, faint = dynamic.onSurfaceVariant,
+            input = dynamic.surfaceContainerLowest, border = dynamic.outlineVariant,
+            divider = dynamic.outlineVariant, accent = dynamic.primary, onAccent = dynamic.onPrimary,
+            secondary = dynamic.tertiary, accentSoft = dynamic.primary.copy(alpha = .13f),
+            accentBorder = dynamic.primary.copy(alpha = .45f), danger = dynamic.error,
+        )
+        appearance == Appearance.Black -> base.copy(
+            shell = Color.Black, frame = Color.Black, surface = Color.Black,
+            input = Color.Black, elevated = Color(0xFF101614)
+        )
+        else -> base
+    }
+    val palette = with(crateColors) {
+        (if (darkTheme) darkColorScheme() else lightColorScheme()).copy(
+            primary = accent, onPrimary = onAccent,
+            primaryContainer = elevated, onPrimaryContainer = accent,
+            secondary = secondary, onSecondary = shell, secondaryContainer = elevated,
+            onSecondaryContainer = accent, background = shell, onBackground = text,
+            surface = surface, onSurface = text, surfaceVariant = elevated,
+            onSurfaceVariant = muted, surfaceContainer = frame, surfaceContainerLow = shell,
+            surfaceContainerHigh = elevated, surfaceContainerHighest = elevated,
+            outline = border, outlineVariant = divider, error = danger, onError = onAccent,
+            surfaceTint = accent,
+        )
+    }
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -183,8 +174,8 @@ fun CrateTheme(
     }
     CompositionLocalProvider(LocalCrateColors provides crateColors) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkPalette else LightPalette,
-            shapes = WorkbenchShapes,
+            colorScheme = palette,
+            shapes = CarbonShapes,
             content = content
         )
     }

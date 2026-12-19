@@ -1,6 +1,9 @@
 package com.crate.explorer.ui.explorer
 
 import android.os.Build
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.FloatingActionButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -107,7 +110,6 @@ fun DualPaneScreen(
     uiState: ExplorerUiState,
     viewModel: ExplorerViewModel,
     onRequestAllFilesAccess: () -> Unit,
-    onRequestSafFolder: (String) -> Unit,
     onOpenTransfersTab: () -> Unit,
 ) {
     val colors = CrateThemeTokens.colors
@@ -135,7 +137,7 @@ fun DualPaneScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, colors.accentBorder)
             ) {
                 Row(
@@ -159,10 +161,10 @@ fun DualPaneScreen(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = onRequestAllFilesAccess,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
-                            contentColor = Color.White
+                            contentColor = colors.onAccent
                         ),
                         modifier = Modifier.heightIn(min = 40.dp)
                     ) {
@@ -172,75 +174,7 @@ fun DualPaneScreen(
             }
         }
 
-        // Storage & Android/data SAF quick strip
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(uiState.volumes, key = { it.id }) { vol ->
-                Surface(
-                    onClick = { viewModel.switchVolume(uiState.activePaneIndex, vol) },
-                    shape = RoundedCornerShape(4.dp),
-                    color = colors.elevated,
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier.heightIn(min = 36.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            if (vol.isSafProtected) Icons.Outlined.FolderOpen else Icons.Outlined.Storage,
-                            contentDescription = null,
-                            tint = if (vol.isSafProtected) colors.accent else colors.muted,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = vol.label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.text,
-                            maxLines = 1
-                        )
-                        if (vol.totalBytes > 0) {
-                            Text(
-                                text = formatBytes(vol.freeBytes),
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                                color = colors.faint,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-            item {
-                WorkbenchChipButton(
-                    label = "+ Android/data (SAF)",
-                    colors = colors,
-                    onClick = { onRequestSafFolder("data") }
-                )
-            }
-            item {
-                WorkbenchChipButton(
-                    label = "+ Android/obb (SAF)",
-                    colors = colors,
-                    onClick = { onRequestSafFolder("obb") }
-                )
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && uiState.volumes.none { it.isSafProtected }) {
-            Text(
-                "Android 13+ note: system picker restricts the Android/data root folder — pick the specific app subfolder inside it.",
-                fontSize = 11.sp,
-                color = colors.faint,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-            )
-        }
+        BackHandler(enabled = hasSelection) { viewModel.clearSelection(uiState.activePaneIndex) }
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val isWide = maxWidth >= 640.dp
@@ -256,6 +190,7 @@ fun DualPaneScreen(
                         paneState = uiState.leftPane,
                         isActivePane = uiState.activePaneIndex == 0,
                         otherPaneLabel = "Pane 2",
+                        favorites = uiState.favorites,
                         showHidden = uiState.showHidden,
                         colors = colors,
                         viewModel = viewModel,
@@ -270,6 +205,7 @@ fun DualPaneScreen(
                         paneState = uiState.rightPane,
                         isActivePane = uiState.activePaneIndex == 1,
                         otherPaneLabel = "Pane 1",
+                        favorites = uiState.favorites,
                         showHidden = uiState.showHidden,
                         colors = colors,
                         viewModel = viewModel,
@@ -322,6 +258,7 @@ fun DualPaneScreen(
                             paneState = paneState,
                             isActivePane = uiState.activePaneIndex == page,
                             otherPaneLabel = if (page == 0) "Pane 2" else "Pane 1",
+                            favorites = uiState.favorites,
                             showHidden = uiState.showHidden,
                             colors = colors,
                             viewModel = viewModel,
@@ -338,7 +275,7 @@ fun DualPaneScreen(
             }
         }
 
-        // Docked bottom workbench action strip
+        if (hasSelection) {
         Surface(
             color = colors.frame,
             modifier = Modifier.fillMaxWidth()
@@ -355,11 +292,11 @@ fun DualPaneScreen(
                     Button(
                         enabled = hasSelection,
                         onClick = { viewModel.copyOrMoveToOtherPane(uiState.activePaneIndex, move = false) },
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = if (hasSelection) null else BorderStroke(1.dp, colors.divider),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
-                            contentColor = Color.White,
+                            contentColor = colors.onAccent,
                             disabledContainerColor = colors.frame,
                             disabledContentColor = colors.faint
                         ),
@@ -367,28 +304,28 @@ fun DualPaneScreen(
                         modifier = Modifier.heightIn(min = 42.dp)
                     ) {
                         Text(
-                            "Copy -> Pane $oppositePaneNumber",
+                            "Copy to $oppositePaneNumber",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    WorkbenchActionButton(
+                    SelectionAction(
                         label = "Move",
                         enabled = hasSelection,
                         colors = colors,
                         onClick = { viewModel.copyOrMoveToOtherPane(uiState.activePaneIndex, move = true) },
                         modifier = Modifier.weight(1f)
                     )
-                    WorkbenchActionButton(
+                    SelectionAction(
                         label = "Archive",
                         enabled = hasSelection,
                         colors = colors,
                         onClick = { showCompressDialogForPane = uiState.activePaneIndex },
                         modifier = Modifier.weight(1f)
                     )
-                    WorkbenchActionButton(
+                    SelectionAction(
                         label = "Ferry",
                         enabled = hasSelection,
                         colors = colors,
@@ -401,6 +338,7 @@ fun DualPaneScreen(
                 }
             }
         }
+        }
     }
 
     // Dialogs
@@ -408,7 +346,7 @@ fun DualPaneScreen(
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showNewFolderDialogForPane = null },
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             containerColor = colors.elevated,
             titleContentColor = colors.text,
             textContentColor = colors.muted,
@@ -419,7 +357,7 @@ fun DualPaneScreen(
                     onValueChange = { folderName = it },
                     label = { Text("Folder name") },
                     singleLine = true,
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = crateTextFieldColors(colors)
                 )
             },
@@ -430,8 +368,8 @@ fun DualPaneScreen(
                         viewModel.createFolder(paneIdx, folderName)
                         showNewFolderDialogForPane = null
                     },
-                    shape = RoundedCornerShape(4.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Create") }
             },
             dismissButton = {
@@ -446,7 +384,7 @@ fun DualPaneScreen(
         var newName by remember(entry.id) { mutableStateOf(entry.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             containerColor = colors.elevated,
             titleContentColor = colors.text,
             textContentColor = colors.muted,
@@ -457,7 +395,7 @@ fun DualPaneScreen(
                     onValueChange = { newName = it },
                     label = { Text("New name") },
                     singleLine = true,
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = crateTextFieldColors(colors)
                 )
             },
@@ -468,8 +406,8 @@ fun DualPaneScreen(
                         viewModel.renameEntry(paneIdx, entry, newName)
                         renameTarget = null
                     },
-                    shape = RoundedCornerShape(4.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Save") }
             },
             dismissButton = {
@@ -486,7 +424,7 @@ fun DualPaneScreen(
         var pass by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCompressDialogForPane = null },
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             containerColor = colors.elevated,
             titleContentColor = colors.text,
             textContentColor = colors.muted,
@@ -498,7 +436,7 @@ fun DualPaneScreen(
                         onValueChange = { archiveName = it },
                         label = { Text("Archive name") },
                         singleLine = true,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = crateTextFieldColors(colors)
                     )
                     Row(
@@ -513,9 +451,9 @@ fun DualPaneScreen(
                             val selected = format == fmt
                             Surface(
                                 onClick = { format = fmt },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (selected) colors.accentSoft else colors.input,
-                                border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
+                                border = BorderStroke(1.dp, if (selected) colors.accentBorder else colors.border),
                                 modifier = Modifier.weight(1f).heightIn(min = 38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
@@ -536,7 +474,7 @@ fun DualPaneScreen(
                             onValueChange = { pass = it },
                             label = { Text("Password (optional)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = crateTextFieldColors(colors)
                         )
                     }
@@ -549,8 +487,8 @@ fun DualPaneScreen(
                         viewModel.compressSelection(paneIdx, archiveName, format, pass)
                         showCompressDialogForPane = null
                     },
-                    shape = RoundedCornerShape(4.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Compress") }
             },
             dismissButton = {
@@ -567,7 +505,7 @@ fun DualPaneScreen(
                 passwordInput = ""
                 viewModel.dismissArchivePassword()
             },
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             containerColor = colors.elevated,
             titleContentColor = colors.text,
             textContentColor = colors.muted,
@@ -578,7 +516,7 @@ fun DualPaneScreen(
                     onValueChange = { passwordInput = it },
                     label = { Text("Enter password") },
                     singleLine = true,
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = crateTextFieldColors(colors)
                 )
             },
@@ -590,8 +528,8 @@ fun DualPaneScreen(
                         passwordInput = ""
                         viewModel.submitArchivePassword(pwd)
                     },
-                    shape = RoundedCornerShape(4.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Unlock") }
             },
             dismissButton = {
@@ -626,7 +564,7 @@ fun DualPaneScreen(
     uiState.busyOverlayMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = {},
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(18.dp),
             containerColor = colors.elevated,
             titleContentColor = colors.text,
             textContentColor = colors.muted,
@@ -647,35 +585,7 @@ fun DualPaneScreen(
 }
 
 @Composable
-private fun WorkbenchChipButton(
-    label: String,
-    colors: CrateColors,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
-        color = colors.elevated,
-        border = BorderStroke(1.dp, colors.border),
-        modifier = Modifier.heightIn(min = 36.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.text,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkbenchActionButton(
+private fun SelectionAction(
     label: String,
     enabled: Boolean,
     colors: CrateColors,
@@ -685,7 +595,7 @@ private fun WorkbenchActionButton(
     OutlinedButton(
         enabled = enabled,
         onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (enabled) colors.border else colors.divider),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = colors.elevated,
@@ -718,8 +628,8 @@ private fun PaneSwitcherTab(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
-        color = if (selected) colors.elevated else colors.frame,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) colors.accentSoft else colors.frame,
         border = BorderStroke(1.dp, if (selected) colors.accentBorder else colors.border),
         modifier = modifier.heightIn(min = 40.dp)
     ) {
@@ -774,6 +684,7 @@ private fun PanePanel(
     paneState: PaneState,
     isActivePane: Boolean,
     otherPaneLabel: String,
+    favorites: Set<String>,
     showHidden: Boolean,
     colors: CrateColors,
     viewModel: ExplorerViewModel,
@@ -784,8 +695,23 @@ private fun PanePanel(
     modifier: Modifier = Modifier,
 ) {
     val tab = paneState.activeTab
+    var confirmDelete by remember(tab.selectedIds, tab.id) { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
     var filterBarOpen by remember(tab.id) { mutableStateOf(false) }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${tab.selectedIds.size} selected?") },
+            text = { Text("These items will be permanently deleted.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; viewModel.deleteSelected(paneIndex) }) {
+                    Text("Delete", color = colors.danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
+    }
 
     val displayedEntries = remember(tab.entries, tab.filterQuery) {
         if (tab.filterQuery.isBlank()) tab.entries
@@ -797,7 +723,7 @@ private fun PanePanel(
 
     Surface(
         modifier = modifier.combinedClickable(onClick = onActivate),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(18.dp),
         color = colors.surface,
         border = BorderStroke(
             width = 1.dp,
@@ -821,11 +747,11 @@ private fun PanePanel(
                             onActivate()
                             viewModel.selectTab(paneIndex, idx)
                         },
-                        shape = RoundedCornerShape(4.dp),
-                        color = if (selected) colors.elevated else colors.frame,
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) colors.accentSoft else colors.frame,
                         border = BorderStroke(
                             1.dp,
-                            if (selected) colors.accent else colors.border
+                            if (selected) colors.accentBorder else colors.border
                         )
                     ) {
                         Row(
@@ -873,7 +799,7 @@ private fun PanePanel(
 
             HorizontalDivider(thickness = 1.dp, color = colors.divider)
 
-            // Active pane path header + 2.dp Vermilion accent rule when active
+            // Active path, archive location and folder pinning.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -899,35 +825,32 @@ private fun PanePanel(
                     Column(modifier = Modifier.weight(1f)) {
                         val pathText = when (val loc = tab.location) {
                             is PaneLocation.LocalDir -> loc.path
-                            is PaneLocation.SafTreeDir -> "SAF: ${loc.displayPath}"
-                            is PaneLocation.ArchiveVirtualDir -> "ARC: ${loc.hostArchivePath.substringAfterLast('/')}/${loc.innerDir}"
+                            is PaneLocation.SafTreeDir -> "${loc.displayPath}"
+                            is PaneLocation.ArchiveVirtualDir -> "Archive  /  ${loc.hostArchivePath.substringAfterLast('/')}/${loc.innerDir}"
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "[${paneIndex + 1}] $pathText",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
+                                text = pathText,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 color = colors.text,
                                 modifier = Modifier.weight(1f)
                             )
-                            Surface(
-                                color = colors.frame,
-                                shape = RoundedCornerShape(4.dp),
-                                border = BorderStroke(1.dp, colors.border)
-                            ) {
-                                Text(
-                                    text = "${displayedEntries.size}",
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
-                                    color = if (isActivePane) colors.accent else colors.muted,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                            val local = tab.location as? PaneLocation.LocalDir
+                            if (local != null) {
+                                val pinned = local.path in favorites
+                                IconButton(
+                                    onClick = { viewModel.toggleFavorite(local.path) },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(if (pinned) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                        if (pinned) "Unpin folder" else "Pin folder",
+                                        tint = if (pinned) colors.accent else colors.muted)
+                                }
                             }
                         }
                         tab.dirStats?.let { stats ->
@@ -1045,7 +968,7 @@ private fun PanePanel(
                     onValueChange = { viewModel.setPaneFilter(paneIndex, it) },
                     placeholder = { Text("Filter files in folder…") },
                     singleLine = true,
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = crateTextFieldColors(colors),
                     trailingIcon = {
                         if (tab.filterQuery.isNotEmpty()) {
@@ -1072,7 +995,7 @@ private fun PanePanel(
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "${tab.selectedIds.size} SELECTED",
+                        text = "${tab.selectedIds.size} selected",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -1082,7 +1005,7 @@ private fun PanePanel(
                     )
                     Surface(
                         onClick = { viewModel.selectAll(paneIndex) },
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = colors.elevated,
                         border = BorderStroke(1.dp, colors.border)
                     ) {
@@ -1094,7 +1017,7 @@ private fun PanePanel(
                         )
                     }
                     IconButton(
-                        onClick = { viewModel.deleteSelected(paneIndex) },
+                        onClick = { confirmDelete = true },
                         modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
@@ -1139,7 +1062,7 @@ private fun PanePanel(
                             Text(tab.error, color = colors.danger, style = MaterialTheme.typography.bodyMedium)
                             OutlinedButton(
                                 onClick = { viewModel.refreshPane(paneIndex) },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, colors.border)
                             ) {
                                 Text("Retry", color = colors.text)
@@ -1158,7 +1081,8 @@ private fun PanePanel(
                     }
                 }
                 else -> {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
+                    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
                         items(displayedEntries, key = { it.id }) { entry ->
                             val isSelected = entry.id in tab.selectedIds
                             var rowMenu by remember { mutableStateOf(false) }
@@ -1167,9 +1091,10 @@ private fun PanePanel(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .heightIn(min = 48.dp)
-                                    .background(if (isSelected) colors.accentSoft else colors.surface)
+                                .heightIn(min = 62.dp)
+                                .background(androidx.compose.animation.animateColorAsState(
+                                    if (isSelected) colors.accentSoft else colors.surface, label = "Selection"
+                                ).value, RoundedCornerShape(14.dp))
                                     .combinedClickable(
                                         onClick = {
                                             onActivate()
@@ -1185,43 +1110,36 @@ private fun PanePanel(
                                         }
                                     )
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .fillMaxHeight()
-                                        .background(if (isSelected) colors.accent else Color.Transparent)
-                                )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = when {
+                                val tone = when {
+                                    entry.isDir || isSelected -> colors.accent
+                                    entry.isArchive || entry.isApkPackage -> colors.secondary
+                                    else -> colors.muted
+                                }
+                                Icon(
+                                    imageVector = when {
+                                        isSelected -> Icons.Outlined.Check
                                             entry.isDir -> Icons.Outlined.Folder
                                             entry.isArchive -> Icons.Outlined.FolderZip
                                             entry.isApkPackage -> Icons.Outlined.Android
                                             else -> Icons.Outlined.Description
                                         },
                                         contentDescription = null,
-                                        tint = when {
-                                            isSelected -> colors.accent
-                                            entry.isDir -> colors.accent
-                                            entry.isArchive -> colors.text
-                                            entry.isApkPackage -> colors.accent
-                                            else -> colors.muted
-                                        },
-                                        modifier = Modifier.size(19.dp)
+                                    tint = tone,
+                                    modifier = Modifier.size(40.dp)
+                                        .background(tone.copy(alpha = .12f), RoundedCornerShape(13.dp)).padding(9.dp)
                                     )
                                     Spacer(Modifier.width(10.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             entry.name,
-                                            fontSize = 13.sp,
+                                        fontSize = 15.sp,
                                             fontWeight = if (entry.isDir || isSelected) FontWeight.Medium else FontWeight.Normal,
                                             color = colors.text,
                                             maxLines = 1,
@@ -1238,7 +1156,6 @@ private fun PanePanel(
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = entryMetaLabel(entry, tab.location),
                                         fontFamily = FontFamily.Monospace,
@@ -1247,6 +1164,7 @@ private fun PanePanel(
                                         color = if (isSelected) colors.text else colors.muted,
                                         maxLines = 1
                                     )
+                                }
                                     Box {
                                         IconButton(
                                             onClick = { rowMenu = true },
@@ -1351,11 +1269,16 @@ private fun PanePanel(
                                     }
                                 }
                             }
-                            HorizontalDivider(
-                                color = colors.divider,
-                                thickness = 1.dp
-                            )
                         }
+                    }
+                    if (isActivePane && tab.selectedIds.isEmpty() && tab.location !is PaneLocation.ArchiveVirtualDir) {
+                        FloatingActionButton(
+                            onClick = onNewFolder, containerColor = colors.accent, contentColor = colors.onAccent,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                        ) {
+                            Icon(Icons.Outlined.CreateNewFolder, "Create folder")
+                        }
+                    }
                     }
                 }
             }
@@ -1395,7 +1318,7 @@ private fun ApkInspectorSheet(
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = info.appLabel,
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(18.dp))
                 )
             } ?: Icon(Icons.Outlined.Android, null, tint = colors.accent, modifier = Modifier.size(44.dp))
 
@@ -1431,15 +1354,15 @@ private fun ApkInspectorSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Button(
                 onClick = onInstall,
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
             ) {
                 Text(if (info.isSplitBundle) "Install Split Bundle" else "Install APK", fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
                 onClick = onHash,
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, colors.border),
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
                 modifier = Modifier.heightIn(min = 44.dp)
@@ -1454,7 +1377,7 @@ private fun ApkInspectorSheet(
 private fun HashDialog(fileName: String, hash: HashResult, colors: CrateColors, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(18.dp),
         containerColor = colors.elevated,
         titleContentColor = colors.text,
         textContentColor = colors.muted,

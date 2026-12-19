@@ -1,5 +1,13 @@
 package com.crate.explorer
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import com.crate.explorer.ui.theme.Appearance
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -119,10 +127,10 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            CrateTheme {
+            val uiState by viewModel.state.collectAsState()
+            CrateTheme(uiState.appearance) {
                 val colors = CrateThemeTokens.colors
-                val uiState by viewModel.state.collectAsState()
-                var currentNav by rememberSaveable { mutableIntStateOf(if (uiState.lan.pendingSharePaths.isNotEmpty()) 2 else 0) }
+                var currentNav by rememberSaveable { mutableIntStateOf(if (uiState.lan.pendingSharePaths.isNotEmpty()) 2 else 3) }
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 LaunchedEffect(uiState.snackbarMessage) {
@@ -131,116 +139,196 @@ class MainActivity : ComponentActivity() {
                     viewModel.clearSnackbar()
                 }
 
-                val routeBadge = when (currentNav) {
-                    0 -> "PANE ${uiState.activePaneIndex + 1}"
-                    1 -> "NETWORK"
-                    else -> "TRANSFERS"
+                val wide = LocalConfiguration.current.screenWidthDp >= 720
+                var choosingTheme by rememberSaveable { mutableStateOf(false) }
+                val destinations = listOf(
+                    Triple(3, "Home", Icons.Outlined.Home),
+                    Triple(0, "Files", Icons.Outlined.Folder),
+                    Triple(1, "Network", Icons.Outlined.Wifi),
+                    Triple(2, "Transfers", Icons.Outlined.Download),
+                )
+                BackHandler(currentNav != 3) { currentNav = 3 }
+                LaunchedEffect(uiState.lan.pendingSharePaths) {
+                    if (uiState.lan.pendingSharePaths.isNotEmpty()) currentNav = 2
                 }
-
-                Scaffold(
-                    containerColor = colors.shell,
-                    topBar = {
-                        WorkbenchTopBar(
-                            colors = colors,
-                            routeBadge = routeBadge,
-                        )
-                    },
-                    snackbarHost = {
-                        SnackbarHost(snackbarHostState) { data ->
-                            Snackbar(
-                                snackbarData = data,
-                                shape = RoundedCornerShape(4.dp),
-                                containerColor = colors.elevated,
-                                contentColor = colors.text,
-                                actionColor = colors.accent,
-                            )
+                if (choosingTheme) {
+                    AlertDialog(
+                        onDismissRequest = { choosingTheme = false },
+                        title = { Text("Appearance") },
+                        text = {
+                            Column {
+                                Appearance.entries.filter { it != Appearance.Dynamic || Build.VERSION.SDK_INT >= 31 }.forEach { mode ->
+                                    Surface(
+                                        onClick = { viewModel.setAppearance(mode) },
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = if (uiState.appearance == mode) colors.accentSoft else Color.Transparent
+                                    ) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            RadioButton(selected = uiState.appearance == mode, onClick = { viewModel.setAppearance(mode) })
+                                            Text(when (mode) {
+                                                Appearance.System -> "Follow system"
+                                                Appearance.Black -> "Black · AMOLED"
+                                                Appearance.Dynamic -> "Wallpaper colors"
+                                                else -> "Crate ${mode.name}"
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { choosingTheme = false }) { Text("Done") } }
+                    )
+                }
+                Row(Modifier.fillMaxSize()) {
+                    if (wide) {
+                        NavigationRail(containerColor = colors.frame, modifier = Modifier.width(80.dp)) {
+                            destinations.forEach { (id, label, icon) ->
+                                NavigationRailItem(
+                                    selected = currentNav == id, onClick = { currentNav = id },
+                                    icon = { Icon(icon, null) }, label = { Text(label) }
+                                )
+                            }
                         }
-                    },
-                    bottomBar = {
-                        WorkbenchBottomBar(
-                            colors = colors,
-                            currentNav = currentNav,
-                            onSelectNav = { currentNav = it },
-                        )
                     }
-                ) { padding ->
-                    Column(modifier = Modifier.padding(padding)) {
-                        // Show incoming Ferry offers from any tab so they're never missed
-                        if (currentNav != 2 && uiState.lan.incomingOffers.isNotEmpty()) {
-                            val offer = uiState.lan.incomingOffers.first()
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = colors.accentSoft,
-                                border = BorderStroke(1.dp, colors.accentBorder),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
+                    Scaffold(
+                        modifier = Modifier.weight(1f),
+                        containerColor = colors.shell,
+                        topBar = {
+                            if (currentNav == 3 || LocalConfiguration.current.screenHeightDp >= 500) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp).heightIn(min = 56.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "Ferry from ${offer.peerName}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.text,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            "${offer.itemNames.size} item(s) • ${formatBytes(offer.totalBytes.toLong())}",
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 11.sp,
-                                            color = colors.muted
-                                        )
+                                    if (currentNav == 3) {
+                                        Icon(Icons.Outlined.Folder, null, tint = colors.accent, modifier = Modifier.size(30.dp))
+                                        Spacer(Modifier.width(10.dp))
                                     }
-                                    Button(
-                                        onClick = { viewModel.acceptOffer(offer.id) },
-                                        shape = RoundedCornerShape(4.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.accent,
-                                            contentColor = Color.White
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        modifier = Modifier.heightIn(min = 40.dp)
-                                    ) {
-                                        Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (currentNav == 3) "Crate" else destinations.first { it.first == currentNav }.second,
+                                        fontSize = 25.sp, color = colors.text, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(onClick = { choosingTheme = true }) {
+                                        Icon(Icons.Outlined.Palette, "Appearance", tint = colors.accent)
                                     }
-                                    OutlinedButton(
-                                        onClick = { viewModel.rejectOffer(offer.id) },
-                                        shape = RoundedCornerShape(4.dp),
-                                        border = BorderStroke(1.dp, colors.border),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = colors.elevated,
-                                            contentColor = colors.text
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        modifier = Modifier.heightIn(min = 40.dp)
-                                    ) {
-                                        Text("Reject", fontSize = 12.sp)
+                                }
+                            }
+                        },
+                        snackbarHost = {
+                            SnackbarHost(snackbarHostState) { data ->
+                                Snackbar(
+                                    snackbarData = data,
+                                    shape = RoundedCornerShape(12.dp),
+                                    containerColor = colors.elevated,
+                                    contentColor = colors.text,
+                                    actionColor = colors.accent,
+                                )
+                            }
+                        },
+                        bottomBar = {
+                            if (!wide) {
+                                NavigationBar(containerColor = colors.frame, tonalElevation = 0.dp) {
+                                    destinations.forEach { (id, label, icon) ->
+                                        NavigationBarItem(
+                                            selected = currentNav == id, onClick = { currentNav = id },
+                                            icon = { Icon(icon, null) },
+                                            label = { Text(label, maxLines = 1, fontSize = 11.sp) },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                indicatorColor = colors.accentSoft, selectedIconColor = colors.accent,
+                                                selectedTextColor = colors.accent, unselectedIconColor = colors.muted,
+                                                unselectedTextColor = colors.muted
+                                            )
+                                        )
                                     }
                                 }
                             }
                         }
+                    ) { padding ->
+                        Column(modifier = Modifier.padding(padding).imePadding()) {
+                            // Show incoming Ferry offers from any tab so they're never missed
+                            if (currentNav != 2 && uiState.lan.incomingOffers.isNotEmpty()) {
+                                val offer = uiState.lan.incomingOffers.first()
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = colors.accentSoft,
+                                    border = BorderStroke(1.dp, colors.accentBorder),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "Ferry from ${offer.peerName}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                "${offer.itemNames.size} item(s) • ${formatBytes(offer.totalBytes.toLong())}",
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 11.sp,
+                                                color = colors.muted
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { viewModel.acceptOffer(offer.id) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.accent,
+                                                contentColor = colors.onAccent
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.heightIn(min = 40.dp)
+                                        ) {
+                                            Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.rejectOffer(offer.id) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.dp, colors.border),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = colors.elevated,
+                                                contentColor = colors.text
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.heightIn(min = 40.dp)
+                                        ) {
+                                            Text("Reject", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
 
-                        Box(modifier = Modifier.weight(1f)) {
-                            when (currentNav) {
-                                0 -> DualPaneScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onRequestAllFilesAccess = { requestAllFilesAccess() },
-                                    onRequestSafFolder = { sub -> requestSafFolder(sub) },
-                                    onOpenTransfersTab = { currentNav = 2 }
-                                )
-                                1 -> NetworkScreen(uiState = uiState, viewModel = viewModel)
-                                else -> TransferScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onPickFilesForLan = { pickFilesLauncher.launch(arrayOf("*/*")) }
-                                )
+                            Box(modifier = Modifier.weight(1f)) {
+                                when (currentNav) {
+                                    3 -> HomeScreen(
+                                        uiState, viewModel,
+                                        browse = { currentNav = 0 },
+                                        grant = { requestAllFilesAccess() },
+                                        transfers = { currentNav = 2 },
+                                        pick = { pickFilesLauncher.launch(arrayOf("*/*")) },
+                                        saf = { requestSafFolder(it) },
+                                    )
+                                    0 -> DualPaneScreen(
+                                        uiState = uiState,
+                                        viewModel = viewModel,
+                                        onRequestAllFilesAccess = { requestAllFilesAccess() },
+                                        onOpenTransfersTab = { currentNav = 2 }
+                                    )
+                                    1 -> NetworkScreen(uiState = uiState, viewModel = viewModel)
+                                    else -> TransferScreen(
+                                        uiState = uiState,
+                                        viewModel = viewModel,
+                                        onPickFilesForLan = { pickFilesLauncher.launch(arrayOf("*/*")) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -250,7 +338,7 @@ class MainActivity : ComponentActivity() {
                 uiState.lan.pairingPrompt?.let { prompt ->
                     AlertDialog(
                         onDismissRequest = { viewModel.confirmPairing(prompt.peerId, false) },
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(18.dp),
                         containerColor = colors.elevated,
                         titleContentColor = colors.text,
                         textContentColor = colors.muted,
@@ -266,7 +354,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 Surface(
                                     color = colors.input,
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, colors.border),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -285,10 +373,10 @@ class MainActivity : ComponentActivity() {
                         confirmButton = {
                             Button(
                                 onClick = { viewModel.confirmPairing(prompt.peerId, true) },
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
-                                    contentColor = Color.White
+                                    contentColor = colors.onAccent
                                 )
                             ) {
                                 Text("Confirm Pair")
@@ -372,166 +460,5 @@ class MainActivity : ComponentActivity() {
             putExtra(DocumentsContract.EXTRA_INITIAL_URI, viewModel.buildSafInitialUri(subFolder))
         }
         safTreeLauncher.launch(intent)
-    }
-}
-
-@Composable
-private fun WorkbenchTopBar(
-    colors: CrateColors,
-    routeBadge: String,
-) {
-    Surface(
-        color = colors.frame,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .background(colors.accent, RoundedCornerShape(6.dp))
-                ) {
-                    Text(
-                        text = "C",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "CRATE",
-                    color = colors.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    color = colors.elevated,
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, colors.border)
-                ) {
-                    Text(
-                        text = routeBadge,
-                        color = colors.muted,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            HorizontalDivider(thickness = 1.dp, color = colors.border)
-        }
-    }
-}
-
-@Composable
-private fun WorkbenchBottomBar(
-    colors: CrateColors,
-    currentNav: Int,
-    onSelectNav: (Int) -> Unit,
-) {
-    Surface(
-        color = colors.frame,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-        ) {
-            HorizontalDivider(thickness = 1.dp, color = colors.border)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                WorkbenchNavItem(
-                    label = "Explorer",
-                    icon = Icons.Outlined.Folder,
-                    selected = currentNav == 0,
-                    colors = colors,
-                    onClick = { onSelectNav(0) },
-                    modifier = Modifier.weight(1f)
-                )
-                WorkbenchNavItem(
-                    label = "Network",
-                    icon = Icons.Outlined.Wifi,
-                    selected = currentNav == 1,
-                    colors = colors,
-                    onClick = { onSelectNav(1) },
-                    modifier = Modifier.weight(1f)
-                )
-                WorkbenchNavItem(
-                    label = "Transfers",
-                    icon = Icons.Outlined.Download,
-                    selected = currentNav == 2,
-                    colors = colors,
-                    onClick = { onSelectNav(2) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkbenchNavItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    colors: CrateColors,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
-        color = if (selected) colors.accentSoft else Color.Transparent,
-        border = if (selected) BorderStroke(1.dp, colors.accentBorder) else null,
-        modifier = modifier.heightIn(min = 48.dp)
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .width(24.dp)
-                        .height(2.dp)
-                        .background(colors.accent, RoundedCornerShape(1.dp))
-                )
-                Spacer(Modifier.height(3.dp))
-            }
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (selected) colors.accent else colors.muted,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) colors.text else colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
