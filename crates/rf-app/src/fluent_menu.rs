@@ -2267,17 +2267,24 @@ mod tests {
             [ch(rgb.b), ch(rgb.g), ch(rgb.r)]
         };
 
-        let dark_text = Palette::dark().text;
-        let dark = tint_monochrome_bgra(&mask, dark_text);
-        assert_eq!(&dark[0..4], &[0, 0, 0, 0], "background stays transparent on dark menu");
-        assert_eq!(&dark[4..7], &to_bgr(dark_text), "foreground takes dark menu text colour");
-        assert!(dark[4] > 220 && dark[7] > 200, "foreground stays light and visible");
+        let luminance = |bgr: &[u8]| {
+            let linear = |byte: u8| {
+                let v = f32::from(byte) / 255.0;
+                if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * linear(bgr[2]) + 0.7152 * linear(bgr[1]) + 0.0722 * linear(bgr[0])
+        };
 
-        let light_text = Palette::light().text;
-        let light = tint_monochrome_bgra(&mask, light_text);
-        assert_eq!(&light[0..4], &[0, 0, 0, 0], "background stays transparent on light menu");
-        assert_eq!(&light[4..7], &to_bgr(light_text), "foreground takes light menu text colour");
-        assert!(light[4] < 40 && light[7] > 200, "foreground stays dark and visible");
+        for palette in [Palette::dark(), Palette::light(), Palette::black()] {
+            let tinted = tint_monochrome_bgra(&mask, palette.text);
+            assert_eq!(&tinted[0..4], &[0, 0, 0, 0], "background stays transparent");
+            assert_eq!(&tinted[4..7], &to_bgr(palette.text), "foreground takes menu text colour");
+            assert_eq!(tinted[7], 255, "foreground remains opaque");
+            let ink = luminance(&tinted[4..7]);
+            let surface = luminance(&to_bgr(palette.card_bg));
+            let contrast = (ink.max(surface) + 0.05) / (ink.min(surface) + 0.05);
+            assert!(contrast >= 4.5, "menu icon contrast: {contrast}");
+        }
     }
 
     #[test]
