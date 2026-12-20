@@ -16,8 +16,8 @@
   <a href="https://github.com/mathesh-gdev/crate/actions/workflows/crate-android.yml">
     <img src="https://github.com/mathesh-gdev/crate/actions/workflows/crate-android.yml/badge.svg" alt="Android Build" />
   </a>
-  <img src="https://img.shields.io/badge/Windows_11-x64-EA580C?style=flat&logo=windows11&logoColor=white" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Android-arm64--v8a-EA580C?style=flat&logo=android&logoColor=white" alt="Android arm64" />
+  <img src="https://img.shields.io/badge/Windows_11-x64-4C6479?style=flat&logo=windows11&logoColor=white" alt="Windows 11 x64" />
+  <img src="https://img.shields.io/badge/Android-arm64--v8a-4C6479?style=flat&logo=android&logoColor=white" alt="Android arm64" />
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-18181B" alt="MIT License" />
   </a>

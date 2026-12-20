@@ -22,7 +22,7 @@ const ANIMATION: &[u8] = include_bytes!("../assets/splash.webp");
 const W: f32 = 520.;
 const H: f32 = 300.;
 /// The bar's colour, as Setup.exe's (`--splashProgressColor`).
-const MINT: u32 = 0x38e8ae;
+const MINT: u32 = 0xA1B4C3;
 const GIVE_UP: Duration = Duration::from_secs(120);
 
 struct Splash {
@@ -39,7 +39,7 @@ impl Render for Splash {
         div()
             .size_full()
             .relative()
-            .bg(rgb(0x0b1110))
+            .bg(rgb(0x161719))
             // (a click puts it away: should the new window ever not be seen, nobody needs the Task Manager for this one)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.quit())
             .children(self.frame.clone().map(|f| img(f).size_full().object_fit(ObjectFit::Cover)))

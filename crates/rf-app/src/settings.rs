@@ -421,7 +421,7 @@ pub enum BackdropPref {
     /// Files' default: a more colorful variant of Mica.
     MicaAlt,
     Acrylic,
-    /// Carbon Mint uses a solid shell by default.
+    /// Slate uses a solid shell by default.
     #[default]
     Solid,
     /// Experimental: the screen behind the window, bent and frosted like glass (rf_win::glass).

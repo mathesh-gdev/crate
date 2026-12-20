@@ -37,10 +37,10 @@ const MAP_CELLS: usize = 120;
 
 /// Compact file progress and the leading edge of an active stream.
 pub fn ember() -> Hsla {
-    rgb(0x38e8ae).into()
+    rgb(0xA1B4C3).into()
 }
 fn ember_hot() -> Hsla {
-    rgb(0x82c2ff).into()
+    rgb(0xA7B8CD).into()
 }
 
 /// A download the add-on is working on.

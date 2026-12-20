@@ -104,34 +104,34 @@ pub fn follow_system_accent(cx: &mut App) {
 }
 
 impl Palette {
-    // Carbon Mint Light: porcelain surfaces and emerald controls.
+    // Slate Light: porcelain surfaces and muted blue-gray controls.
     pub fn light() -> Self {
-        let accent = rf_win::accent::override_color().map(|c| rf_win::accent::from_color(c).dark1()).unwrap_or(0x006B50);
+        let accent = rf_win::accent::override_color().map(|c| rf_win::accent::from_color(c).dark1()).unwrap_or(0x4C6479);
         Self {
             dark: false,
-            window_bg: hex(0xEAF3EF),
-            titlebar_bg: hex(0xEAF3EF),
-            sidebar_bg: hex(0xF5FAF8),
+            window_bg: hex(0xECEDEF),
+            titlebar_bg: hex(0xECEDEF),
+            sidebar_bg: hex(0xF6F6F7),
             content_bg: hex(0xFFFFFF),
             address_bg: hex(0xFFFFFF),
-            toolbar_bg: hex(0xF5FAF8),
+            toolbar_bg: hex(0xF6F6F7),
             card_bg: hex(0xFFFFFF),
-            bar_bg: hex(0xF5FAF8),
-            tile_bg: hex(0xF3F9F6),
-            tile_hover: hex(0xE4F1EC),
-            border: hex(0xC2D7CF),
-            divider: hex(0xDFEBE6),
-            text: hex(0x10251F),
-            text_secondary: hex(0x415F54),
-            text_tertiary: hex(0x546F65),
+            bar_bg: hex(0xF6F6F7),
+            tile_bg: hex(0xF4F5F6),
+            tile_hover: hex(0xE8EBEE),
+            border: hex(0xC9CDD2),
+            divider: hex(0xE1E3E6),
+            text: hex(0x202328),
+            text_secondary: hex(0x505861),
+            text_tertiary: hex(0x656D75),
             accent: hex(accent),
             accent_text: hex(0xFFFFFF),
-            hover: hexa(0x10251F, 13. / 255.),
-            pressed: hexa(0x10251F, 24. / 255.),
+            hover: hexa(0x202328, 13. / 255.),
+            pressed: hexa(0x202328, 24. / 255.),
             selection: hexa(accent, 24. / 255.),
             selection_border: hexa(accent, 100. / 255.),
-            tab_active: hex(0xD1F2E6),
-            danger: hex(0xAC2731),
+            tab_active: hex(0xDCE4EB),
+            danger: hex(0xA0444A),
             liquid: false,
         }
     }
@@ -146,7 +146,7 @@ impl Palette {
             content_bg: hex(0x000000),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0x101614),
+            card_bg: hex(0x151618),
             bar_bg: hexa(0x000000, 0.0),
             tile_bg: hexa(0xFFFFFF, 0.04),
             tile_hover: hexa(0xFFFFFF, 0.08),
@@ -157,39 +157,39 @@ impl Palette {
             text_tertiary: hexa(0xFFFFFF, 0.50),
             hover: hexa(0xFFFFFF, 0.08),
             pressed: hexa(0xFFFFFF, 0.12),
-            selection: hexa(0x38E8AE, 0.16),
+            selection: hexa(0xA1B4C3, 0.16),
             tab_active: hexa(0xFFFFFF, 0.08),
             ..Self::dark()
         }
     }
 
     pub fn dark() -> Self {
-        let accent = rf_win::accent::override_color().unwrap_or(0x38E8AE);
+        let accent = rf_win::accent::override_color().unwrap_or(0xA1B4C3);
         Self {
             dark: true,
-            window_bg: hex(0x0B1110),
-            titlebar_bg: hex(0x0B1110),
-            sidebar_bg: hex(0x101A18),
-            content_bg: hex(0x121E1B),
-            address_bg: hex(0x182522),
-            toolbar_bg: hex(0x101A18),
-            card_bg: hex(0x182522),
-            bar_bg: hex(0x101A18),
-            tile_bg: hex(0x182522),
-            tile_hover: hex(0x20362F),
-            border: hex(0x2E443E),
-            divider: hex(0x23342F),
-            text: hex(0xEDF7F3),
-            text_secondary: hex(0xA5BDB5),
-            text_tertiary: hex(0x859F96),
+            window_bg: hex(0x161719),
+            titlebar_bg: hex(0x161719),
+            sidebar_bg: hex(0x1C1E21),
+            content_bg: hex(0x202225),
+            address_bg: hex(0x282B2F),
+            toolbar_bg: hex(0x1C1E21),
+            card_bg: hex(0x282B2F),
+            bar_bg: hex(0x1C1E21),
+            tile_bg: hex(0x282B2F),
+            tile_hover: hex(0x30343A),
+            border: hex(0x3A3E44),
+            divider: hex(0x303339),
+            text: hex(0xECEDEF),
+            text_secondary: hex(0xB0B4BA),
+            text_tertiary: hex(0x9399A1),
             accent: hex(accent),
-            accent_text: hex(0x03291E),
-            hover: hexa(0xEDF7F3, 16. / 255.),
-            pressed: hexa(0xEDF7F3, 28. / 255.),
+            accent_text: hex(0x1D252C),
+            hover: hexa(0xECEDEF, 16. / 255.),
+            pressed: hexa(0xECEDEF, 28. / 255.),
             selection: hexa(accent, 35. / 255.),
             selection_border: hexa(accent, 112. / 255.),
-            tab_active: hex(0x173B31),
-            danger: hex(0xFF938F),
+            tab_active: hex(0x343E48),
+            danger: hex(0xD5A0A0),
             liquid: false,
         }
     }
@@ -287,14 +287,14 @@ impl Palette {
     }
 }
 
-/// The plain window ground of the "Solid" material: Crate Carbon Mint shell surface, or pure black on Black theme.
+/// The plain window ground of the "Solid" material: Crate Slate shell surface, or pure black on Black theme.
 fn solid_window_bg(p: &Palette, black_theme: bool) -> Hsla {
     if black_theme {
         hex(0x000000)
     } else if p.dark {
-        hex(0x0B1110)
+        hex(0x161719)
     } else {
-        hex(0xEAF3EF)
+        hex(0xECEDEF)
     }
 }
 
@@ -420,19 +420,19 @@ pub fn glass_bar_wash(surface: u8) -> f32 {
     0.40 + 0.30 * f32::from(surface.min(100)) / 100.0
 }
 
-/// Icon tint per file category (industrial Crate Carbon Mint palette).
+/// Icon tint per file category (industrial Crate Slate palette).
 pub fn kind_color(cat: crate::icons::Category, dark: bool) -> Hsla {
     use crate::icons::Category::*;
     let c = match cat {
-        Folder => if dark { 0x38E8AE } else { 0x006B50 },
-        Image => if dark { 0xC6A2FF } else { 0x7241A5 },
-        Video => 0xE11D48,
-        Audio => 0xF59E0B,
-        Archive => if dark { 0xF6BE71 } else { 0x935013 },
-        Code => 0x14B8A6,
-        Document => if dark { 0x82C2FF } else { 0x235F9C },
-        Spreadsheet => 0x22C55E,
-        Pdf => 0xEF4444,
+        Folder => if dark { 0xC6AC79 } else { 0x967B4D },
+        Image => if dark { 0xB3A5C9 } else { 0x796789 },
+        Video => if dark { 0xBD8294 } else { 0x956074 },
+        Audio => if dark { 0xBEA16F } else { 0x8F744E },
+        Archive => if dark { 0xCAB38D } else { 0x8A6944 },
+        Code => if dark { 0x91B1AD } else { 0x557D78 },
+        Document => if dark { 0xA7B8CD } else { 0x506B88 },
+        Spreadsheet => if dark { 0x93B59A } else { 0x637E68 },
+        Pdf => if dark { 0xC58C8C } else { 0xA76161 },
         Executable => 0x64748B,
         Text => 0x94A3B8,
         Other => 0x71717A,
@@ -538,7 +538,7 @@ mod tests {
     use super::{Palette, apply_explorer_light, glass_bar_wash, glass_washes, hex, solid_window_bg};
 
     #[test]
-    fn carbon_mint_text_remains_readable_across_surfaces() {
+    fn slate_text_remains_readable_across_surfaces() {
         use gpui_kit::Rgba;
         let luminance = |color: gpui_kit::Hsla| {
             let c: Rgba = color.into();
@@ -645,8 +645,8 @@ mod tests {
     #[test]
     fn solid_material_keeps_the_black_theme_pure_black() {
         assert_eq!(solid_window_bg(&Palette::black(), true), hex(0x000000));
-        assert_eq!(solid_window_bg(&Palette::dark(), false), hex(0x0B1110));
-        assert_eq!(solid_window_bg(&Palette::light(), false), hex(0xEAF3EF));
+        assert_eq!(solid_window_bg(&Palette::dark(), false), hex(0x161719));
+        assert_eq!(solid_window_bg(&Palette::light(), false), hex(0xECEDEF));
     }
 
     #[test]

@@ -531,13 +531,13 @@ fn with_accent(text: &str, x: &str, accent: &str) -> String {
 }
 
 /// The result card as SVG (1200 × 675, the size social sites show whole), in the look of Crate's posts: the near-black
-/// background with its dot grid and mint glow, the wordmark, a headline in Bricolage Grotesque that says in words what was
+/// background with its dot grid and subtle blue-gray glow, the wordmark, a headline in Bricolage Grotesque that says in words what was
 /// measured, the bars, and the big numbers in Doto, each with what it counts and both times under it.
 fn card_svg(r: &Results) -> String {
-    const INK: &str = "#edf7f3";
-    const DIM: &str = "#a5bdb5";
-    const FAINT: &str = "#859f96";
-    const MINT: &str = "#38e8ae";
+    const INK: &str = "#ECEDEF";
+    const DIM: &str = "#B0B4BA";
+    const FAINT: &str = "#9399A1";
+    const MINT: &str = "#A1B4C3";
     // (quoted: a family name with "96pt" in it is not a CSS identifier, and an unquoted one dropped the whole list)
     const HEAD: &str = "font-family=\"'Bricolage Grotesque 96pt', 'Bricolage Grotesque 96pt SemiBold', 'Segoe UI'\" font-weight=\"600\"";
     const BODY: &str = "font-family=\"'Bricolage Grotesque', 'Segoe UI'\" font-weight=\"400\"";
@@ -576,10 +576,10 @@ fn card_svg(r: &Results) -> String {
 <defs>
 <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#ffffff" fill-opacity="0.055"/></pattern>
 <radialGradient id="glow" cx="0.86" cy="0.02" r="0.62"><stop offset="0" stop-color="{MINT}" stop-opacity="0.30"/><stop offset="1" stop-color="{MINT}" stop-opacity="0"/></radialGradient>
-<radialGradient id="glow2" cx="0.02" cy="1.0" r="0.45"><stop offset="0" stop-color="#68b5ff" stop-opacity="0.13"/><stop offset="1" stop-color="#68b5ff" stop-opacity="0"/></radialGradient>
-<linearGradient id="hot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{MINT}"/><stop offset="1" stop-color="#82c2ff"/></linearGradient>
+<radialGradient id="glow2" cx="0.02" cy="1.0" r="0.45"><stop offset="0" stop-color="#879BAD" stop-opacity="0.13"/><stop offset="1" stop-color="#879BAD" stop-opacity="0"/></radialGradient>
+<linearGradient id="hot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{MINT}"/><stop offset="1" stop-color="#A7B8CD"/></linearGradient>
 </defs>
-<rect width="{w}" height="{h}" fill="#0b1110"/>
+<rect width="{w}" height="{h}" fill="#161719"/>
 <rect width="{w}" height="{h}" fill="url(#dots)"/>
 <rect width="{w}" height="{h}" fill="url(#glow)"/>
 <rect width="{w}" height="{h}" fill="url(#glow2)"/>
@@ -627,7 +627,7 @@ fn card_svg(r: &Results) -> String {
             if mine && *shared { label_with(app_label(*app), t!("arka planda"), FAINT) } else { label_with_version(app_label(*app), version(*app).as_deref(), FAINT) },
             y + 4.0,
             y + 4.0,
-            if mine { "url(#hot)" } else { "#2e443e" },
+            if mine { "url(#hot)" } else { "#3A3E44" },
             w - m,
             y + 15.0,
             if mine { MINT } else { DIM },

@@ -838,11 +838,11 @@ private fun PanePanel(
                                 }
                                 val tone = when {
                                     isSelected -> colors.accent
-                                    entry.isDir -> Color(0xFFF4BB45)
-                                    entry.isArchive -> Color(0xFFAF81D3)
-                                    entry.isApkPackage -> Color(0xFF77B542)
-                                    entry.mimeType.startsWith("image/") -> Color(0xFF36B5A0)
-                                    else -> Color(0xFF559BD5)
+                                    entry.isDir -> if (colors.isDark) Color(0xFFC6AC79) else Color(0xFF967B4D)
+                                    entry.isArchive -> if (colors.isDark) Color(0xFFAB9ABA) else Color(0xFF82738F)
+                                    entry.isApkPackage -> if (colors.isDark) Color(0xFF8FA58A) else Color(0xFF687F63)
+                                    entry.mimeType.startsWith("image/") -> if (colors.isDark) Color(0xFF82A7A2) else Color(0xFF557D78)
+                                    else -> if (colors.isDark) Color(0xFF90A5BA) else Color(0xFF637C94)
                                 }
                                 Icon(image, null, Modifier.padding(horizontal = 14.dp).size(36.dp), tint = tone)
                                 Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
@@ -960,7 +960,7 @@ private fun PanePanel(
                 Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
                     FloatingActionButton(
                         onClick = { createOpen = true }, shape = CircleShape,
-                        containerColor = Color(0xFF008E98), contentColor = Color.White
+                        containerColor = colors.accent, contentColor = colors.onAccent
                     ) { Icon(Icons.Outlined.Add, "New") }
                     DropdownMenu(expanded = createOpen, onDismissRequest = { createOpen = false }) {
                         DropdownMenuItem(text = { Text("New folder") }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },

@@ -48,48 +48,48 @@ data class CrateColors(
 
 private val DarkCrateColors = CrateColors(
     isDark = true,
-    toolbar = Color(0xFF154D50),
-    breadcrumb = Color(0xFF103C40),
-    shell = Color(0xFF0B1110),
-    frame = Color(0xFF101A18),
-    surface = Color(0xFF121E1B),
-    elevated = Color(0xFF182522),
-    input = Color(0xFF0B1512),
-    border = Color(0xFF2E443E),
-    divider = Color(0xFF23342F),
-    text = Color(0xFFEDF7F3),
-    muted = Color(0xFFA5BDB5),
-    faint = Color(0xFF859F96),
-    accent = Color(0xFF38E8AE),
-    onAccent = Color(0xFF03291E),
-    secondary = Color(0xFF82C2FF),
-    accentSoft = Color(0x2338E8AE),
-    accentBorder = Color(0x7038E8AE),
-    danger = Color(0xFFFF938F),
-    dangerSoft = Color(0x22FF938F),
+    toolbar = Color(0xFF303942),
+    breadcrumb = Color(0xFF252D35),
+    shell = Color(0xFF161719),
+    frame = Color(0xFF1C1E21),
+    surface = Color(0xFF202225),
+    elevated = Color(0xFF282B2F),
+    input = Color(0xFF1A1C1F),
+    border = Color(0xFF3A3E44),
+    divider = Color(0xFF303339),
+    text = Color(0xFFECEDEF),
+    muted = Color(0xFFB0B4BA),
+    faint = Color(0xFF9399A1),
+    accent = Color(0xFFA1B4C3),
+    onAccent = Color(0xFF1D252C),
+    secondary = Color(0xFFA7B8CD),
+    accentSoft = Color(0x23A1B4C3),
+    accentBorder = Color(0x70A1B4C3),
+    danger = Color(0xFFD5A0A0),
+    dangerSoft = Color(0x22D5A0A0),
 )
 
 private val LightCrateColors = CrateColors(
     isDark = false,
-    toolbar = Color(0xFF007E86),
-    breadcrumb = Color(0xFF00686F),
-    shell = Color(0xFFEAF3EF),
-    frame = Color(0xFFF5FAF8),
+    toolbar = Color(0xFF526475),
+    breadcrumb = Color(0xFF465868),
+    shell = Color(0xFFECEDEF),
+    frame = Color(0xFFF6F6F7),
     surface = Color.White,
-    elevated = Color(0xFFF3F9F6),
+    elevated = Color(0xFFF4F5F6),
     input = Color.White,
-    border = Color(0xFFC2D7CF),
-    divider = Color(0xFFDFEBE6),
-    text = Color(0xFF10251F),
-    muted = Color(0xFF415F54),
-    faint = Color(0xFF546F65),
-    accent = Color(0xFF006B50),
+    border = Color(0xFFC9CDD2),
+    divider = Color(0xFFE1E3E6),
+    text = Color(0xFF202328),
+    muted = Color(0xFF505861),
+    faint = Color(0xFF656D75),
+    accent = Color(0xFF4C6479),
     onAccent = Color.White,
-    secondary = Color(0xFF235F9C),
-    accentSoft = Color(0x1800916A),
-    accentBorder = Color(0x64006B50),
-    danger = Color(0xFFAC2731),
-    dangerSoft = Color(0x18AC2731),
+    secondary = Color(0xFF506B88),
+    accentSoft = Color(0x184C6479),
+    accentBorder = Color(0x644C6479),
+    danger = Color(0xFFA0444A),
+    dangerSoft = Color(0x18A0444A),
 )
 
 val LocalCrateColors = staticCompositionLocalOf { DarkCrateColors }
@@ -117,7 +117,7 @@ fun crateTextFieldColors(colors: CrateColors = LocalCrateColors.current): TextFi
         cursorColor = colors.accent,
     )
 
-private val CarbonShapes = Shapes(
+private val SlateShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -156,7 +156,7 @@ fun CrateTheme(
         appearance == Appearance.Black -> base.copy(
             toolbar = Color.Black, breadcrumb = Color(0xFF141414),
             shell = Color.Black, frame = Color.Black, surface = Color.Black,
-            input = Color.Black, elevated = Color(0xFF101614)
+            input = Color.Black, elevated = Color(0xFF151618)
         )
         else -> base
     }
@@ -165,11 +165,16 @@ fun CrateTheme(
             primary = accent, onPrimary = onAccent,
             primaryContainer = elevated, onPrimaryContainer = accent,
             secondary = secondary, onSecondary = shell, secondaryContainer = elevated,
-            onSecondaryContainer = accent, background = shell, onBackground = text,
+            onSecondaryContainer = accent, tertiary = secondary, onTertiary = shell,
+            tertiaryContainer = elevated, onTertiaryContainer = text,
+            background = shell, onBackground = text,
             surface = surface, onSurface = text, surfaceVariant = elevated,
             onSurfaceVariant = muted, surfaceContainer = frame, surfaceContainerLow = shell,
             surfaceContainerHigh = elevated, surfaceContainerHighest = elevated,
+            surfaceContainerLowest = shell, surfaceBright = elevated, surfaceDim = shell,
             outline = border, outlineVariant = divider, error = danger, onError = onAccent,
+            errorContainer = dangerSoft, onErrorContainer = danger,
+            inverseSurface = text, inverseOnSurface = shell, inversePrimary = shell,
             surfaceTint = accent,
         )
     }
@@ -184,7 +189,7 @@ fun CrateTheme(
     CompositionLocalProvider(LocalCrateColors provides crateColors) {
         MaterialTheme(
             colorScheme = palette,
-            shapes = CarbonShapes,
+            shapes = SlateShapes,
             content = content
         )
     }
